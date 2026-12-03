@@ -187,7 +187,7 @@ export const dutchVocabulary: Record<string, string> = {
   'Could not create the listing.': 'De oproep kon niet worden geplaatst.', 'Could not load listings.': 'Oproepen konden niet worden geladen.',
   'Sending the message failed:': 'Het versturen van het bericht is mislukt:',
   'Communicate with teammates and opponents.': 'Praat met medespelers en tegenstanders.',
-  'Direct messages': 'Privéberichten', 'League notifications': 'Competitiemeldingen', 'Friend requests': 'Vriendschapsverzoeken',
+  'Direct messages': 'Privéberichten', 'RIVA notifications': 'RIVA-meldingen', 'Friend requests': 'Vriendschapsverzoeken',
   'Accept': 'Accepteren', 'Decline': 'Weigeren',
   'This player is not your friend yet. Add them from their profile in “Find players”.': 'Deze speler is nog geen vriend. Voeg de speler toe via het profiel bij ‘Spelers zoeken’.',
   'Loading friends…': 'Vrienden laden…', "You don't have any friends yet": 'Je hebt nog geen vrienden',

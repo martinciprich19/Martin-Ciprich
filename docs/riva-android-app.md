@@ -57,7 +57,9 @@ registers it through the signed-in user's existing Supabase session. Firebase
 server credentials remain on the server and are never included in the APK.
 Disabling notifications removes that device token from the user's registration.
 Android 13 and later require notification permission; notifications can also be
-disabled in Android's app settings. Tapping one opens the RIVA profile. Delivery
+disabled in Android's app settings. Tapping one opens **RIVA notifications**.
+This routing requires a rebuilt and installed APK; older versions still open
+the profile overview. Delivery
 and visible notification behavior should be checked on a physical Android
 device, both while the app is open and while it is in the background.
 

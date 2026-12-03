@@ -2,7 +2,8 @@
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()))
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const target = new URL(event.notification.data?.url || '/profile#messages', self.location.origin)
+  const savedUrl = event.notification.data?.url
+  const target = new URL(!savedUrl || savedUrl === '/profile#messages' ? '/profile?view=notifications' : savedUrl, self.location.origin)
   if (target.origin !== self.location.origin) return
   event.stopImmediatePropagation()
   event.waitUntil((async () => {
@@ -26,7 +27,7 @@ function showPushNotification(payload, background = true) {
     icon: '/images/riva-padel-play-together-compact-icon-192.png?v=3',
     badge: '/images/riva-padel-play-together-compact-icon-192.png?v=3',
     tag: data.id || 'riva-padel',
-    data: { url: '/profile#messages' },
+    data: { url: '/profile?view=notifications' },
   })
 }
 

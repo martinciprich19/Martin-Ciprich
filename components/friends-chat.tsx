@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import useSWR, { useSWRConfig } from 'swr'
+import useSWR from 'swr'
 import { Check, MessageSquare, Send, UserRound, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { fetchFriends, fetchIncomingRequests, respondToFriendRequest, type Friend } from '@/lib/friendships'
 import { fetchMessages, fetchUnreadMessagesBySender, sendMessage } from '@/lib/messages'
-import { fetchIncomingPairInvitations, respondToPairInvitation } from '@/lib/pairs'
 import { getErrorMessage } from '@/lib/errors'
 import { PlayerAvatar } from '@/components/player-avatar'
 
@@ -19,10 +18,8 @@ type FriendsChatProps = {
 }
 
 export function FriendsChat({ myProfileId, activeFriendId, setActiveFriendId, onChallenge }: FriendsChatProps) {
-  const { mutate: mutateCache } = useSWRConfig()
   const friends = useSWR(myProfileId !== null ? ['friends', myProfileId] : null, ([, id]) => fetchFriends(id), { shouldRetryOnError: false })
   const requests = useSWR(myProfileId !== null ? ['friend-requests', myProfileId] : null, ([, id]) => fetchIncomingRequests(id), { shouldRetryOnError: false })
-  const pairInvitations = useSWR(myProfileId !== null ? ['incoming-pair-invitations', myProfileId] : null, ([, id]) => fetchIncomingPairInvitations(id), { refreshInterval: 15000, revalidateOnFocus: true, shouldRetryOnError: false })
   const unreadMessages = useSWR(myProfileId !== null ? ['unread-messages-by-sender', myProfileId] : null, ([, id]) => fetchUnreadMessagesBySender(id), { refreshInterval: 30000, shouldRetryOnError: false })
   const activeFriend = friends.data?.find((friend) => friend.id === activeFriendId) ?? null
 
@@ -30,7 +27,6 @@ export function FriendsChat({ myProfileId, activeFriendId, setActiveFriendId, on
     const refresh = () => {
       void unreadMessages.mutate()
       void requests.mutate()
-      void pairInvitations.mutate()
     }
     window.addEventListener('communications-updated', refresh)
     window.addEventListener('communications-realtime-updated', refresh)
@@ -38,7 +34,7 @@ export function FriendsChat({ myProfileId, activeFriendId, setActiveFriendId, on
       window.removeEventListener('communications-updated', refresh)
       window.removeEventListener('communications-realtime-updated', refresh)
     }
-  }, [unreadMessages.mutate, requests.mutate, pairInvitations.mutate])
+  }, [unreadMessages.mutate, requests.mutate])
 
   useEffect(() => {
     if (myProfileId === null || activeFriendId === null) return
@@ -68,39 +64,8 @@ export function FriendsChat({ myProfileId, activeFriendId, setActiveFriendId, on
     }
   }
 
-  async function respondToPair(invitationId: string, accept: boolean) {
-    try {
-      await respondToPairInvitation(invitationId, accept)
-      await Promise.all([
-        pairInvitations.mutate(),
-        friends.mutate(),
-        mutateCache('league-pairs'),
-      ])
-      window.dispatchEvent(new Event('communications-updated'))
-    } catch (error: unknown) {
-      window.alert(getErrorMessage(error, 'Na pozvanie do dvojice sa nepodarilo odpovedať.'))
-    }
-  }
-
   return (
     <div className="mt-6 space-y-4">
-      {pairInvitations.error ? <p role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-app-red-200">{getErrorMessage(pairInvitations.error, 'Žiadosti o vytvorenie dvojice sa nepodarilo načítať.')}</p> : null}
-      {pairInvitations.data?.length ? (
-        <section className="rounded-2xl border border-[#ccff00]/25 bg-app-panel p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-app-league">Žiadosti o vytvorenie dvojice</p>
-          <ul className="mt-3 space-y-2">
-            {pairInvitations.data.map((invitation) => (
-              <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-app-line/10 bg-app-canvas px-3 py-2.5">
-                <span className="text-sm font-bold">{invitation.inviterName} ťa pozýva vytvoriť dvojicu.</span>
-                <span className="flex shrink-0 gap-2">
-                  <button type="button" onClick={() => void respondToPair(invitation.id, true)} className="inline-flex items-center gap-1 rounded-lg bg-[#ccff00] px-3 py-1.5 text-xs font-black text-[#10150d]"><Check size={13} />Prijať</button>
-                  <button type="button" onClick={() => void respondToPair(invitation.id, false)} className="inline-flex items-center gap-1 rounded-lg border border-app-line/10 px-3 py-1.5 text-xs font-bold text-app-fg/65"><X size={13} />Odmietnuť</button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
       {requests.data?.length ? (
         <section className="rounded-2xl border border-[#ccff00]/25 bg-app-panel p-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-app-league">Žiadosti o priateľstvo</p>

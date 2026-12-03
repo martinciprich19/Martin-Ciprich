@@ -164,19 +164,25 @@ test('service worker displays exactly once, handles foreground and keeps clicks 
   })
   await background({ data: { title: 'Match', body: 'Confirm', id: 'one' } })
   assert.equal(displayed.length, 1)
-  assert.equal(displayed[0].options.data.url, '/profile#messages')
+  assert.equal(displayed[0].options.data.url, '/profile?view=notifications')
+  await background({ data: { title: 'Message', id: 'two' } })
+  assert.equal(displayed[1].options.data.url, '/profile?view=notifications')
   await background({ notification: { title: 'Automatic FCM display' } })
-  assert.equal(displayed.length, 1)
+  assert.equal(displayed.length, 2)
   let pending
   listeners.message({ data: { type: 'RIVA_PUSH_FOREGROUND', payload: { notification: { title: 'Foreground' } } }, waitUntil: (p) => { pending = p } })
   await pending
-  assert.equal(displayed[1].title, 'Foreground')
+  assert.equal(displayed[2].title, 'Foreground')
+  assert.equal(displayed[2].options.data.url, '/profile?view=notifications')
   const click = (url) => ({ notification: { close() {}, data: { url } }, stopImmediatePropagation() {}, waitUntil: (p) => { pending = p } })
   listeners.notificationclick(click('https://attacker.example'))
   assert.equal(opened, undefined)
   listeners.notificationclick(click('/profile#messages'))
   await pending
-  assert.equal(opened, `${origin}/profile#messages`)
+  assert.equal(opened, `${origin}/profile?view=notifications`)
+  listeners.notificationclick(click('/profile?view=notifications'))
+  await pending
+  assert.equal(opened, `${origin}/profile?view=notifications`)
 })
 
 test('test API requires same-origin authentication and sends only reserved account tokens', async () => {

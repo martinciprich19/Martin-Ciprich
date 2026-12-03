@@ -96,6 +96,7 @@ type ChallengeTargetPair = { player1Id: string; player1Name: string; player2Id: 
 const navItems = [
   { label: 'Prehľad', href: '/profile', icon: LayoutDashboard },
   { label: 'Môj profil', href: '/profile?view=profile', icon: UserRound },
+  { label: 'RIVA notifikácie', href: '/profile?view=notifications', icon: Bell },
   { label: 'Začať zápas', href: '/match', icon: Play },
   { label: 'Prebiehajúce zápasy', href: '/live-matches', icon: Radio },
   { label: 'Výsledky', href: '#matches', icon: Crosshair },
@@ -105,7 +106,7 @@ const navItems = [
   { label: 'Turnaje', href: '/profile?view=tournaments', icon: Shield },
   { label: 'Arény', href: '#arenas', icon: Users },
   { label: 'Priatelia', href: '/profile?view=friends', icon: Users },
-  { label: 'Správy', href: '#messages', icon: MessageSquare },
+  { label: 'Správy', href: '/profile?view=messages', icon: MessageSquare },
   { label: 'Nastavenia', href: '#settings', icon: Settings },
 ]
 
@@ -117,9 +118,9 @@ const bottomNavItems = [
   { label: 'My profile', short: 'Môj profil', tab: 'profile', href: '/profile?view=profile', icon: UserRound },
 ] as const
 
-type ProfileTab = 'overview' | 'profile' | 'challenges' | 'matches' | 'arenas' | 'friends' | 'messages' | 'settings' | 'leaderboards' | 'opponents' | 'rankings' | 'tournaments' | 'match'
-const tabByLabel: Record<string, ProfileTab> = { 'Prehľad': 'overview', 'Môj profil': 'profile', 'Rebríčky': 'rankings', 'Nájsť hráčov': 'opponents', 'Vyzvať dvojicu': 'challenges', 'Výsledky': 'matches', 'Začať zápas': 'match', 'Turnaje': 'tournaments', 'Arény': 'arenas', 'Priatelia': 'friends', 'Správy': 'messages', 'Nastavenia': 'settings' }
-const tabsFromUrl: ProfileTab[] = ['profile', 'challenges', 'matches', 'friends', 'messages', 'settings', 'opponents', 'arenas', 'rankings', 'tournaments']
+type ProfileTab = 'overview' | 'profile' | 'challenges' | 'matches' | 'arenas' | 'friends' | 'messages' | 'notifications' | 'settings' | 'leaderboards' | 'opponents' | 'rankings' | 'tournaments' | 'match'
+const tabByLabel: Record<string, ProfileTab> = { 'Prehľad': 'overview', 'Môj profil': 'profile', 'RIVA notifikácie': 'notifications', 'Rebríčky': 'rankings', 'Nájsť hráčov': 'opponents', 'Vyzvať dvojicu': 'challenges', 'Výsledky': 'matches', 'Začať zápas': 'match', 'Turnaje': 'tournaments', 'Arény': 'arenas', 'Priatelia': 'friends', 'Správy': 'messages', 'Nastavenia': 'settings' }
+const tabsFromUrl: ProfileTab[] = ['profile', 'challenges', 'matches', 'friends', 'messages', 'notifications', 'settings', 'opponents', 'arenas', 'rankings', 'tournaments']
 
 export default function ProfilePage() {
   const router = useRouter()
@@ -264,11 +265,11 @@ export default function ProfilePage() {
   }, [player.profile_id, mutateNotifications, mutateUnreadMessagesBySender, mutateIncomingFriendRequests, mutateIncomingPairInvitations, mutateUpcomingMatches, mutateProfileMatches, mutateParticipantMatches, mutateOverview])
 
   const unreadMessageCount = Object.values(unreadMessagesBySender).reduce((total, count) => total + count, 0)
-  const unreadCommunicationCount = unreadMessageCount + incomingFriendRequests.length + incomingPairInvitations.length
+  const unreadCommunicationCount = unreadMessageCount + incomingFriendRequests.length
 
   const unreadOtherNotificationCount = notifications.filter((notification) => !notification.read && !['friend_request', 'pair_invitation', 'message', 'new_message', 'direct_message'].includes(notification.type)).length
-  const unreadAlertCount = unreadCommunicationCount + unreadOtherNotificationCount
-  const [messagesCategory, setMessagesCategory] = useState<'direct' | 'notifications'>('direct')
+  const unreadRivaCount = notifications.filter((notification) => !notification.read && notification.type !== 'pair_invitation').length + incomingPairInvitations.length
+  const unreadAlertCount = unreadCommunicationCount + unreadOtherNotificationCount + incomingPairInvitations.length
   const [communicationAlertsSeen, setCommunicationAlertsSeen] = useState(false)
   const [notificationReadError, setNotificationReadError] = useState<'missing-function' | 'failed' | null>(null)
   const [markingNotifications, setMarkingNotifications] = useState(false)
@@ -276,7 +277,7 @@ export default function ProfilePage() {
   const attemptedNotificationBatch = useRef('')
   const previousUnreadAlertCount = useRef(0)
   const showAlertBadge = unreadAlertCount > 0 && !communicationAlertsSeen
-    && !(activeTab === 'messages' && messagesCategory === 'notifications')
+    && activeTab !== 'notifications'
   const unreadNotificationBatch = JSON.stringify([player.profile_id, notifications.filter((notification) => !notification.read).map((notification) => notification.id).sort()])
   const overviewName = player.username || overview?.displayName || 'Hráč'
   const memberSince = overview?.memberSince ? new Intl.DateTimeFormat(language === 'nl' ? 'nl-NL' : language === 'en' ? 'en-GB' : 'sk-SK', { month: 'long', year: 'numeric' }).format(new Date(overview.memberSince)) : null
@@ -287,8 +288,8 @@ export default function ProfilePage() {
   }, [unreadAlertCount])
 
   useEffect(() => {
-    if (activeTab === 'messages' && messagesCategory === 'notifications') setCommunicationAlertsSeen(true)
-  }, [activeTab, messagesCategory])
+    if (activeTab === 'notifications') setCommunicationAlertsSeen(true)
+  }, [activeTab])
 
   const markAllNotificationsRead = useCallback(async () => {
     if (markingNotificationsRef.current || player.profile_id === null) return
@@ -315,13 +316,13 @@ export default function ProfilePage() {
   }, [mutateNotifications, player.profile_id])
 
   useEffect(() => {
-    if (activeTab === 'messages' && messagesCategory === 'notifications'
+    if (activeTab === 'notifications'
       && notifications.some((notification) => !notification.read)
       && !markingNotifications && !notificationReadError && attemptedNotificationBatch.current !== unreadNotificationBatch) {
       attemptedNotificationBatch.current = unreadNotificationBatch
       void markAllNotificationsRead()
     }
-  }, [activeTab, messagesCategory, notifications, markingNotifications, notificationReadError, markAllNotificationsRead, unreadNotificationBatch])
+  }, [activeTab, notifications, markingNotifications, notificationReadError, markAllNotificationsRead, unreadNotificationBatch])
 
   useEffect(() => {
     const refreshProfile = () => {
@@ -333,7 +334,7 @@ export default function ProfilePage() {
         setGender(profile.gender)
         setPlayer((current) => ({ ...current, username: profile.full_name, email: profile.email, elo: profile.elo_rating, career_elo: profile.career_elo, elo_season_start: profile.elo_season_start, highest_elo: profile.highest_elo, matches_played: profile.matches_played, wins: profile.matches_won, region: profile.region, level: profile.level, dominant_hand: profile.dominant_hand, home_venue_id: profile.home_venue_id, auto_venue_id: profile.auto_venue_id }))
         setHomeArenaId(profile.home_venue_id || profile.auto_venue_id)
-        setSettings((current) => ({ ...current, displayName: profile.full_name, email: profile.email, phone: profile.phone, region: profile.region, level: profile.level, dominantHand: profile.dominant_hand, bio: profile.bio, showPhone: profile.phone_visibility }))
+        setSettings((current) => ({ ...current, displayName: profile.full_name, email: profile.email, phone: profile.phone, region: profile.region, level: profile.level, dominantHand: profile.dominant_hand, homeArenaId: profile.home_venue_id ?? '', bio: profile.bio, showPhone: profile.phone_visibility }))
       }).catch((error: unknown) => console.error('Obnovenie profilu zlyhalo:', getErrorMessage(error, 'Profil sa nepodarilo obnoviť.')))
     }
     window.addEventListener('proffiles-updated', refreshProfile)
@@ -361,28 +362,8 @@ export default function ProfilePage() {
   function openNotifications() {
     setCommunicationAlertsSeen(true)
     void markAllNotificationsRead()
-
-    const unreadNotification = notifications.find((notification) => !notification.read)
-    const messageNotificationTypes = ['message', 'new_message', 'direct_message']
-
-    if (unreadNotification?.type === 'friend_request' || (!unreadNotification && incomingFriendRequests.length > 0)) {
-      setActiveConversationId(null)
-      setMessagesCategory('direct')
-    } else if (incomingPairInvitations.length > 0) {
-      setActiveConversationId(null)
-      setMessagesCategory('notifications')
-    } else if (unreadNotification && messageNotificationTypes.includes(unreadNotification.type) && unreadNotification.senderId) {
-      setActiveConversationId(unreadNotification.senderId)
-      setMessagesCategory('direct')
-    } else if (!unreadNotification && unreadMessageCount > 0) {
-      const [senderId] = Object.entries(unreadMessagesBySender).sort((first, second) => second[1] - first[1])[0] ?? []
-      setActiveConversationId(senderId ?? null)
-      setMessagesCategory('direct')
-    } else {
-      setActiveConversationId(null)
-      setMessagesCategory('notifications')
-    }
-    setActiveTab('messages')
+    setActiveConversationId(null)
+    setActiveTab('notifications')
   }
 
   function markRead(id: string) {
@@ -436,7 +417,6 @@ export default function ProfilePage() {
   function openConversation(participant: { id: string; name: string; elo?: number; region?: string }) {
     setActiveConversationId(participant.id)
     setActiveTab('messages')
-    setMessagesCategory('direct')
   }
 
   function openArenaChallenge(arena: Arena) { setActiveTab('challenges'); setChallengeForm((current) => ({ ...current, arena: arena.name })) }
@@ -467,14 +447,18 @@ export default function ProfilePage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const view = params.get('view')
-    setActiveTab(tabsFromUrl.includes(view as ProfileTab) ? (view as ProfileTab) : 'overview')
+    setActiveTab(tabsFromUrl.includes(view as ProfileTab) ? (view as ProfileTab) : window.location.hash === '#messages' ? 'notifications' : 'overview')
     const opponent = params.get('opponent')
     if (opponent) { setChallengeForm((current) => ({ ...current, opponentId: opponent, opponentName: opponent })); setChallengeModalOpen(true) }
     const participantId = params.get('participantId')
     if (participantId) setActiveConversationId(participantId)
     void createClient().auth.getUser().then(async ({ data }) => {
       const user = data.user
-      if (!user) { window.location.replace('/auth/login?next=/profile'); return }
+      if (!user) {
+        const next = `/profile${window.location.search}${window.location.hash}`
+        window.location.replace(`/auth/login?next=${encodeURIComponent(next)}`)
+        return
+      }
       setIsSuperAdmin(user.app_metadata?.role === 'super_admin')
       if (!user.email_confirmed_at) {
         await createClient().auth.signOut({ scope: 'local' })
@@ -626,6 +610,7 @@ export default function ProfilePage() {
               <Link key={label} href={href} onClick={() => { setMenuOpen(false); if (label !== 'Prebiehajúce zápasy') setActiveTab(tabByLabel[label]) }} className={`group flex items-center justify-between rounded-xl px-3 py-3 text-sm font-medium ${(label !== 'Prebiehajúce zápasy' && tabByLabel[label] === activeTab) ? 'bg-[#ccff00] font-bold text-[#10150d]' : 'text-app-fg/55 hover:bg-app-overlay/[0.05] hover:text-app-fg'}`}>
                 <span className="flex items-center gap-3"><Icon size={18} strokeWidth={(tabByLabel[label] === activeTab) ? 2.5 : 1.8} /><span>{t(label)}</span></span>
                 {label === 'Správy' && unreadCommunicationCount > 0 ? <span aria-label={t(`${unreadCommunicationCount} neprečítaných`, `${unreadCommunicationCount} unread`)} className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-app-fg">{unreadCommunicationCount > 99 ? '99+' : unreadCommunicationCount}</span> : null}
+                {label === 'RIVA notifikácie' && unreadRivaCount > 0 ? <span aria-label={t(`${unreadRivaCount} neprečítaných`, `${unreadRivaCount} unread`)} className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-app-fg">{unreadRivaCount > 99 ? '99+' : unreadRivaCount}</span> : null}
                 {label === 'Výsledky' && pendingMatchApprovalCount > 0 ? <span aria-label={t(`${pendingMatchApprovalCount} zápasov čaká na potvrdenie`, `${pendingMatchApprovalCount} matches awaiting confirmation`)} title={t('Zápasy čakajúce na tvoje potvrdenie', 'Matches awaiting your confirmation')} className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-app-fg">{pendingMatchApprovalCount > 99 ? '99+' : pendingMatchApprovalCount}</span> : null}
               </Link>
             ))}
@@ -652,11 +637,11 @@ export default function ProfilePage() {
           <header className="profile-toolbar theme-surface sticky top-0 z-10 flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-app-line/[0.07] bg-app-canvas/85 px-3 py-1 backdrop-blur md:static md:min-h-[76px] md:bg-transparent md:px-8 md:backdrop-blur-none lg:px-10">
             <button className="flex h-11 w-11 items-center justify-center rounded-lg text-app-fg/70 lg:hidden" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen} aria-controls="profile-navigation" aria-label="Otvoriť menu"><Menu size={22} /></button>
             <Link href="/profile" onClick={() => setActiveTab('overview')} className="md:hidden" aria-label="RIVA Padel — Prehľad"><RivaLogo size="sm" /></Link>
-            <div className="hidden text-xs text-app-fg/35 sm:block">RIVA / <span className="text-app-fg/70">{activeTab === 'profile' ? 'MÔJ PROFIL' : activeTab === 'challenges' ? t(showPairsView ? 'DVOJICE' : 'VYZVAŤ DVOJICU') : activeTab === 'matches' ? t('VÝSLEDKY', 'RESULTS') : activeTab === 'arenas' ? 'ARÉNY' : activeTab === 'friends' ? t('Priatelia', 'Friends') : activeTab === 'messages' ? t('SPRÁVY', 'MESSAGES') : activeTab === 'settings' ? 'NASTAVENIA' : activeTab === 'opponents' ? t('NÁJSŤ HRÁČOV') : activeTab === 'rankings' ? t('REBRÍČKY', 'RANKINGS') : activeTab === 'tournaments' ? t('TURNAJE', 'TOURNAMENTS') : 'PREHĽAD'}</span></div>
+            <div className="hidden text-xs text-app-fg/35 sm:block">RIVA / <span className="text-app-fg/70">{activeTab === 'profile' ? 'MÔJ PROFIL' : activeTab === 'notifications' ? t('RIVA notifikácie', 'RIVA notifications') : activeTab === 'challenges' ? t(showPairsView ? 'DVOJICE' : 'VYZVAŤ DVOJICU') : activeTab === 'matches' ? t('VÝSLEDKY', 'RESULTS') : activeTab === 'arenas' ? 'ARÉNY' : activeTab === 'friends' ? t('Priatelia', 'Friends') : activeTab === 'messages' ? t('SPRÁVY', 'MESSAGES') : activeTab === 'settings' ? 'NASTAVENIA' : activeTab === 'opponents' ? t('NÁJSŤ HRÁČOV') : activeTab === 'rankings' ? t('REBRÍČKY', 'RANKINGS') : activeTab === 'tournaments' ? t('TURNAJE', 'TOURNAMENTS') : 'PREHĽAD'}</span></div>
             <div className="ml-auto flex items-center gap-2 md:gap-4">
               <PageReloadButton />
               <InstallAppButton compact />
-              <button type="button" onClick={openNotifications} className={`relative flex h-11 w-11 items-center justify-center rounded-full border md:h-9 md:w-9 border-app-line/10 bg-app-overlay/[0.04] transition-colors hover:text-app-fg ${activeTab === 'messages' && messagesCategory === 'notifications' ? 'text-app-league' : 'text-app-fg/55'}`} aria-label={showAlertBadge ? t(`Správy a notifikácie, ${unreadAlertCount} neprečítané`, `Messages and notifications, ${unreadAlertCount} unread`) : t('Správy a notifikácie', 'Messages and notifications')} title={t('Správy a notifikácie', 'Messages and notifications')}>
+              <button type="button" onClick={openNotifications} className={`relative flex h-11 w-11 items-center justify-center rounded-full border md:h-9 md:w-9 border-app-line/10 bg-app-overlay/[0.04] transition-colors hover:text-app-fg ${activeTab === 'notifications' ? 'text-app-league' : 'text-app-fg/55'}`} aria-label={showAlertBadge ? t(`Správy a notifikácie, ${unreadAlertCount} neprečítané`, `Messages and notifications, ${unreadAlertCount} unread`) : t('Správy a notifikácie', 'Messages and notifications')} title={t('Správy a notifikácie', 'Messages and notifications')}>
                 <Bell size={18} />
                 {showAlertBadge ? <span aria-live="polite" className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-black text-app-fg ${incomingPairInvitations.length ? 'animate-pulse' : ''}`}>{unreadAlertCount > 9 ? '9+' : unreadAlertCount}</span> : null}
               </button>
@@ -673,7 +658,7 @@ export default function ProfilePage() {
           <div key={activeTab} className={bottomNavigationTab === activeTab ? 'profile-bottom-screen-enter' : undefined} onAnimationEnd={(event) => { if (event.target === event.currentTarget) setBottomNavigationTab(null) }}>
           <div className="mx-auto max-w-[1280px] px-4 pb-28 pt-6 md:px-8 md:py-8 lg:px-10 lg:py-10">
             {activeTab === 'friends' ? <FriendsView myProfileId={player.profile_id} profileError={qrProfileError} onMessage={openConversation} onFindPlayers={() => setActiveTab('opponents')} /> : <>
-            {activeTab === 'rankings' ? <RankingsView onMessage={(opponent) => openConversation(opponent)} /> : activeTab === 'tournaments' ? <TournamentsView /> : activeTab === 'opponents' ? <FindPlayersView currentPlayerId={player.profile_id === null ? undefined : String(player.profile_id)} currentPlayerAvatarUrl={avatarUrl} defaultRegion={player.region} onMessage={(opponent) => openConversation(opponent)} /> : activeTab === 'settings' ? <SettingsView language={language} setLanguage={setLanguage} t={t} onSaveEmail={(email) => setPlayer((current) => ({ ...current, email }))} settings={settings} setSettings={setSettings} section={settingsSection} setSection={setSettingsSection} arenas={arenas} toast={settingsToast} setToast={setSettingsToast} deleteModalOpen={deleteModalOpen} setDeleteModalOpen={setDeleteModalOpen} /> : activeTab === 'messages' ?             <MessagesView onOpenResults={() => setActiveTab('matches')} category={messagesCategory} setCategory={setMessagesCategory} notifications={notifications} pairInvitations={incomingPairInvitations} pairInvitationsError={incomingPairInvitationsError} onMarkRead={markRead} myProfileId={player.profile_id} activeFriendId={activeConversationId} setActiveFriendId={setActiveConversationId} onChallenge={(friend) => { setChallengeForm((current) => ({ ...current, opponentId: friend.id, opponentName: friend.name })); setChallengeModalOpen(true); setActiveTab('challenges') }} /> : activeTab === 'arenas' ? <ArenasView arenas={visibleArenas} totalCount={arenas.length} isLoading={arenasLoading} loadError={Boolean(arenasError)} isAdmin={isLeagueAdmin} region={arenaRegion} setRegion={setArenaRegion} search={arenaSearch} setSearch={setArenaSearch} onChallenge={openArenaChallenge} onMatch={openArenaMatch} onSetHome={setHomeArena} onSaved={(saved) => { setArenas((current) => [...current.filter((item) => item.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name))); void mutateArenas() }} onDeleted={(id) => { setArenas((current) => current.filter((item) => item.id !== id)); void mutateArenas() }} /> : activeTab === 'matches' ? <MatchesView matches={matchRecords} setMatches={setMatchRecords} initialArena={matchArena} modalOpen={matchModalOpen} setModalOpen={setMatchModalOpen} onMatchSaved={() => mutateProfileMatches()} onOpenMatch={setDetailMatchId} /> : activeTab === 'challenges' ? showPairsView ? <PairsView initialInviteOpen currentPlayerId={player.profile_id === null ? null : String(player.profile_id)} onBack={() => setShowPairsView(false)} onChallenge={(pair: PlayerPair) => { setChallengeTargetPair({ player1Id: pair.player_1_id, player1Name: pair.player_1.full_name, player2Id: pair.player_2_id, player2Name: pair.player_2.full_name }); setShowPairsView(false) }} /> : <PairChallengeView userId={player.profile_id === null ? '' : String(player.profile_id)} userName={player.username} arenas={arenas} initialArena={challengeForm.arena} onOpenPairs={() => setShowPairsView(true)} initialChallengedPair={challengeTargetPair} onInitialPairApplied={setChallengeTargetPair} /> : activeTab === 'profile' ? <ProfileView player={player} phone={settings.phone} avatarUrl={avatarUrl} avatarInputRef={avatarInputRef} handleAvatarChange={handleAvatarChange} removeAvatar={removeAvatar} matches={matches} profileMatches={profileMatches} profileMatchesLoading={profileMatchesLoading} profileMatchesError={profileMatchesError} matchStats={matchStats} matchModalOpen={matchModalOpen} setMatchModalOpen={setMatchModalOpen} matchForm={matchForm} setMatchForm={setMatchForm} submitMatch={submitMatch} approveMatch={approveMatch} onOpenMatch={setDetailMatchId} /> : <>
+            {activeTab === 'rankings' ? <RankingsView onMessage={(opponent) => openConversation(opponent)} /> : activeTab === 'tournaments' ? <TournamentsView /> : activeTab === 'opponents' ? <FindPlayersView currentPlayerId={player.profile_id === null ? undefined : String(player.profile_id)} currentPlayerAvatarUrl={avatarUrl} defaultRegion={player.region} onMessage={(opponent) => openConversation(opponent)} /> : activeTab === 'settings' ? <SettingsView language={language} setLanguage={setLanguage} t={t} onSaveEmail={(email) => setPlayer((current) => ({ ...current, email }))} settings={settings} setSettings={setSettings} section={settingsSection} setSection={setSettingsSection} arenas={arenas} toast={settingsToast} setToast={setSettingsToast} deleteModalOpen={deleteModalOpen} setDeleteModalOpen={setDeleteModalOpen} /> : activeTab === 'messages' || activeTab === 'notifications' ? <MessagesView onOpenResults={() => setActiveTab('matches')} category={activeTab === 'notifications' ? 'notifications' : 'direct'} notifications={notifications} pairInvitations={incomingPairInvitations} pairInvitationsError={incomingPairInvitationsError} onMarkRead={markRead} myProfileId={player.profile_id} activeFriendId={activeConversationId} setActiveFriendId={setActiveConversationId} onChallenge={(friend) => { setChallengeForm((current) => ({ ...current, opponentId: friend.id, opponentName: friend.name })); setChallengeModalOpen(true); setActiveTab('challenges') }} /> : activeTab === 'arenas' ? <ArenasView arenas={visibleArenas} totalCount={arenas.length} isLoading={arenasLoading} loadError={Boolean(arenasError)} isAdmin={isLeagueAdmin} region={arenaRegion} setRegion={setArenaRegion} search={arenaSearch} setSearch={setArenaSearch} onChallenge={openArenaChallenge} onMatch={openArenaMatch} onSetHome={setHomeArena} onSaved={(saved) => { setArenas((current) => [...current.filter((item) => item.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name))); void mutateArenas() }} onDeleted={(id) => { setArenas((current) => current.filter((item) => item.id !== id)); void mutateArenas() }} /> : activeTab === 'matches' ? <MatchesView matches={matchRecords} setMatches={setMatchRecords} initialArena={matchArena} modalOpen={matchModalOpen} setModalOpen={setMatchModalOpen} onMatchSaved={() => mutateProfileMatches()} onOpenMatch={setDetailMatchId} /> : activeTab === 'challenges' ? showPairsView ? <PairsView initialInviteOpen currentPlayerId={player.profile_id === null ? null : String(player.profile_id)} onBack={() => setShowPairsView(false)} onChallenge={(pair: PlayerPair) => { setChallengeTargetPair({ player1Id: pair.player_1_id, player1Name: pair.player_1.full_name, player2Id: pair.player_2_id, player2Name: pair.player_2.full_name }); setShowPairsView(false) }} /> : <PairChallengeView userId={player.profile_id === null ? '' : String(player.profile_id)} userName={player.username} arenas={arenas} initialArena={challengeForm.arena} onOpenPairs={() => setShowPairsView(true)} initialChallengedPair={challengeTargetPair} onInitialPairApplied={setChallengeTargetPair} /> : activeTab === 'profile' ? <ProfileView player={player} phone={settings.phone} avatarUrl={avatarUrl} avatarInputRef={avatarInputRef} handleAvatarChange={handleAvatarChange} removeAvatar={removeAvatar} matches={matches} profileMatches={profileMatches} profileMatchesLoading={profileMatchesLoading} profileMatchesError={profileMatchesError} matchStats={matchStats} matchModalOpen={matchModalOpen} setMatchModalOpen={setMatchModalOpen} matchForm={matchForm} setMatchForm={setMatchForm} submitMatch={submitMatch} approveMatch={approveMatch} onOpenMatch={setDetailMatchId} /> : <>
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
               <div><p className="text-xs font-bold uppercase tracking-[0.22em] text-app-league">{t('Vitaj späť v RIVA Padel', 'Welcome back to RIVA Padel')}</p><h1 className="mt-3 text-2xl font-black tracking-tight md:text-4xl">{t('Ahoj', 'Hi')}, {overviewName}! <span aria-hidden="true">👋</span></h1><div className="mt-3 flex flex-wrap items-center gap-2">{memberSince ? <p className="text-sm text-app-fg/45">{t('Členom od', 'Member since')}: {memberSince}</p> : null}{player.region ? <span className="rounded-full border border-[#ccff00]/25 bg-[#ccff00]/10 px-3 py-1 text-[11px] font-semibold text-app-league">{player.region}</span> : null}{player.level ? <span className="rounded-full border border-app-line/10 bg-app-overlay/[0.05] px-3 py-1 text-[11px] font-semibold text-app-fg/65">{player.level}</span> : null}</div></div>
               <button type="button" onClick={() => setActiveTab('matches')} className="group inline-flex items-center gap-2 self-start rounded-lg border border-spl-border bg-slate-800/90 px-4 py-2.5 text-xs font-bold text-app-fg/65 hover:border-[#ccff00]/50 hover:text-app-fg sm:self-auto">{t('Zobraziť moje zápasy', 'View my matches')} <span className="transition-colors group-hover:text-app-league">&gt;</span></button>
@@ -892,7 +877,7 @@ const OpponentsView = memo(function OpponentsView({ player, players, onBack, onC
   return <div id="opponents" className="mx-auto max-w-[1120px]"><button type="button" onClick={onBack} className="text-sm font-bold text-app-fg/45 hover:text-app-league">← Späť na prehľad</button><p className="mt-8 text-xs font-bold uppercase tracking-[0.22em] text-app-league">RIVA /</p><h1 className="mt-2 text-3xl font-black">Nájsť súperov</h1><p className="mt-2 text-sm text-app-fg/45">Nájdi dostupných hráčov vo tvojom kraji na ligový alebo priateľský zápas.</p><div className="mt-8 grid gap-3 md:grid-cols-4"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Hľadať hráča..." aria-label="Hľadať hráča" className={`${selectClass} md:col-span-1`} /><select value={region} onChange={(event) => setRegion(event.target.value)} aria-label="Kraj" className={selectClass}><option>Celé Slovensko</option><option>Žilinský kraj</option><option>Bratislavský kraj</option><option>Trnavský kraj</option><option>Nitriansky kraj</option><option>Banskobystrický kraj</option><option>Košický kraj</option><option>Prešovský kraj</option><option>Trenčiansky kraj</option></select><select value={level} onChange={(event) => setLevel(event.target.value)} aria-label="Úroveň" className={selectClass}><option>Všetky úrovne</option><option>Začiatočník</option><option>Mierne pokročilý</option><option>Pokročilý</option><option>Profesionál</option></select><select value={availability} onChange={(event) => setAvailability(event.target.value)} aria-label="Dostupnosť" className={selectClass}><option>Všetky dostupnosti</option><option>Pracovné dni</option><option>Víkendy</option><option>Večer</option></select></div>{visiblePlayers.length === 0 ? <div className="mt-6 rounded-2xl border border-app-line/10 bg-app-panel p-10 text-center"><UserPlus className="mx-auto text-app-league" size={32} /><h2 className="mt-4 text-xl font-black">Zatiaľ tu nie sú dostupní súperi</h2><p className="mt-2 text-sm text-app-fg/45">Keď sa zaregistrujú hráči v tomto kraji, zobrazia sa tu automaticky.</p></div> : <div className="mt-6 grid gap-4 md:grid-cols-2">{visiblePlayers.map((opponent) => <article key={opponent.player_id} className="rounded-2xl border border-app-line/10 bg-app-panel p-5"><div className="flex items-start gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#ccff00] font-black text-[#10150d]">{opponent.username.slice(0, 2)}</div><div className="min-w-0 flex-1"><h2 className="truncate font-black">{opponent.username}</h2><p className="text-xs text-app-fg/45">{opponent.region} · {opponent.elo} ELO</p></div></div><div className="mt-4 flex flex-wrap gap-2 text-xs text-app-fg/55"><span className="rounded-full border border-app-line/10 px-2.5 py-1">{opponent.level}</span><span className="rounded-full border border-app-line/10 px-2.5 py-1">{opponent.homeArena}</span><span className="rounded-full border border-[#ccff00]/20 px-2.5 py-1 text-app-league">Dostupný: {opponent.availability}</span></div><div className="mt-5 flex gap-2"><button type="button" onClick={() => onChallenge(opponent)} className="flex-1 rounded-lg bg-[#ccff00] px-3 py-2.5 text-xs font-black text-[#10150d]">Vyzvať na zápas</button><button type="button" onClick={() => onMessage(opponent)} className="rounded-lg border border-app-line/10 px-3 py-2.5 text-xs font-bold text-app-fg/65 hover:border-[#ccff00]/40 hover:text-app-fg">Správa</button></div></article>)}</div>}</div>
 })
 
-const MessagesView = memo(function MessagesView({ category, setCategory, notifications, pairInvitations, pairInvitationsError, onMarkRead, onOpenResults, myProfileId, activeFriendId, setActiveFriendId, onChallenge }: { category: 'direct' | 'notifications'; setCategory: (category: 'direct' | 'notifications') => void; notifications: LeagueNotification[]; pairInvitations: PairInvitation[]; pairInvitationsError?: unknown; onMarkRead: (id: string) => void; onOpenResults: () => void; myProfileId: number | null; activeFriendId: string | null; setActiveFriendId: (id: string | null) => void; onChallenge: (friend: { id: string; name: string }) => void }) {
+const MessagesView = memo(function MessagesView({ category, notifications, pairInvitations, pairInvitationsError, onMarkRead, onOpenResults, myProfileId, activeFriendId, setActiveFriendId, onChallenge }: { category: 'direct' | 'notifications'; notifications: LeagueNotification[]; pairInvitations: PairInvitation[]; pairInvitationsError?: unknown; onMarkRead: (id: string) => void; onOpenResults: () => void; myProfileId: number | null; activeFriendId: string | null; setActiveFriendId: (id: string | null) => void; onChallenge: (friend: { id: string; name: string }) => void }) {
   const { language, t } = useLanguage()
   const { mutate: mutateCache } = useSWRConfig()
   const [respondingChallengeId, setRespondingChallengeId] = useState<string | null>(null)
@@ -903,7 +888,7 @@ const MessagesView = memo(function MessagesView({ category, setCategory, notific
   const dateFormatter = { format: (date: Date) => Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(language === 'nl' ? 'nl-NL' : language === 'en' ? 'en-GB' : 'sk-SK', { day: 'numeric', month: 'short', year: 'numeric' }).format(date) }
   useEffect(() => {
     if (category !== 'notifications') return
-    document.querySelector('#messages li[role="button"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    document.querySelector('#notifications li[role="button"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [category, notifications])
 
   async function answerPairChallenge(notification: LeagueNotification, accept: boolean) {
@@ -985,15 +970,11 @@ const MessagesView = memo(function MessagesView({ category, setCategory, notific
     }
   }
 
-  return <div id="messages" className="mx-auto max-w-[1120px]">
+  return <div id={category === 'notifications' ? 'notifications' : 'messages'} className="mx-auto max-w-[1120px]">
     <div>
       <p className="text-xs font-bold uppercase tracking-[0.22em] text-app-league">RIVA /</p>
-      <h1 className="mt-2 text-3xl font-black">Správy</h1>
-      <p className="mt-2 text-sm text-app-fg/45">Komunikuj so spoluhráčmi a súpermi.</p>
-    </div>
-    <div className="mt-8 flex gap-2 border-b border-app-line/10 pb-3">
-      <button type="button" onClick={() => setCategory('direct')} className={`rounded-lg px-3 py-2 text-xs font-bold ${category === 'direct' ? 'bg-app-overlay/10 text-app-fg' : 'text-app-fg/45'}`}>Osobné správy</button>
-      <button type="button" onClick={() => setCategory('notifications')} className={`rounded-lg px-3 py-2 text-xs font-bold ${category === 'notifications' ? 'bg-app-overlay/10 text-app-fg' : 'text-app-fg/45'}`}>Ligové notifikácie</button>
+      <h1 className="mt-2 text-3xl font-black">{category === 'notifications' ? t('RIVA notifikácie', 'RIVA notifications') : t('Správy', 'Messages')}</h1>
+      {category === 'direct' ? <p className="mt-2 text-sm text-app-fg/45">{t('Komunikuj so spoluhráčmi a súpermi.', 'Communicate with teammates and opponents.')}</p> : null}
     </div>
     {category === 'notifications' && pairInvitationsError ? <p role="alert" className="mt-6 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-app-red-200">{getErrorMessage(pairInvitationsError, t('Žiadosti o vytvorenie dvojice sa nepodarilo načítať.', 'Could not load pair invitations.'))}</p> : null}
     {category === 'notifications' && pairInvitationError ? <p role="alert" className="mt-6 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-app-red-200">{pairInvitationError}</p> : null}
@@ -1031,7 +1012,8 @@ const MessagesView = memo(function MessagesView({ category, setCategory, notific
           const isChallengeNotification = ['challenge_request', 'pair_challenge', 'challenge', 'challenge_match_ready'].includes(notification.type)
           const isPairChallenge = isChallengeNotification && Boolean(notification.challenge_id)
           const isChallengeRequest = isPairChallenge && notification.type !== 'challenge_match_ready'
-          const hasNotificationAction = isChallengeNotification || ['match_result', 'match_finished'].includes(notification.type)
+          const hasNotificationAction = isChallengeNotification || ['match_result', 'match_finished', 'friend_request'].includes(notification.type)
+            || (['message', 'new_message', 'direct_message'].includes(notification.type) && Boolean(notification.senderId))
           const isResponding = respondingChallengeId === notification.challenge_id
           const actionTaken = notification.challengeResponse
           return <li
@@ -1047,6 +1029,8 @@ const MessagesView = memo(function MessagesView({ category, setCategory, notific
               <time dateTime={notification.createdAt} className="shrink-0 text-xs text-app-fg/40">{dateFormatter.format(new Date(notification.createdAt))}</time>
             </div>
             {notification.body ? <p className="mt-1 text-sm leading-relaxed text-app-fg/50">{notification.body}</p> : null}
+            {['message', 'new_message', 'direct_message'].includes(notification.type) && notification.senderId ? <a href={`/profile?view=messages&participantId=${encodeURIComponent(notification.senderId)}`} className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-[#ccff00]/30 px-3 py-2 text-xs font-bold text-app-league hover:bg-[#ccff00]/10">{t('Otvoriť správu', 'Open message')}</a> : null}
+            {notification.type === 'friend_request' ? <a href="/profile?view=messages" className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-[#ccff00]/30 px-3 py-2 text-xs font-bold text-app-league hover:bg-[#ccff00]/10">{t('Otvoriť žiadosti o priateľstvo', 'Open friend requests')}</a> : null}
             {notification.type === 'challenge_match_ready' && notification.challenge_id ? <ChallengePin challengeId={notification.challenge_id} /> : null}
             {['match_result', 'match_finished'].includes(notification.type) && notification.matchId ? <button type="button" onClick={(event) => { event.stopPropagation(); onMarkRead(notification.id); onOpenResults() }} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-[#ccff00] px-3 py-2 text-xs font-black text-[#10150d]">{notification.type === 'match_finished' ? t('Otvoriť výsledky', 'Open results') : t('Otvoriť výsledky a potvrdiť', 'Open results and confirm')}</button> : null}
             {isPairChallenge ? <button type="button" onClick={() => setDetailChallengeId(notification.challenge_id)} className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-[#ccff00]/30 px-3 py-2 text-xs font-bold text-app-league hover:bg-[#ccff00]/10">{t('Detail výzvy', 'Challenge details')}</button> : null}

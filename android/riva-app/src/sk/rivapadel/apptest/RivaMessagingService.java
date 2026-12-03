@@ -43,7 +43,7 @@ public final class RivaMessagingService extends FirebaseMessagingService {
 
         Intent openApp = new Intent(this, MainActivity.class);
         openApp.setAction(Intent.ACTION_VIEW);
-        openApp.setData(Uri.parse(AppPolicy.HOME + "profile"));
+        openApp.setData(Uri.parse(AppPolicy.HOME + "profile?view=notifications"));
         openApp.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int requestCode = message.getData().getOrDefault("id", body).hashCode();
         PendingIntent tap = PendingIntent.getActivity(this, requestCode, openApp,

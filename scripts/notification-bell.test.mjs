@@ -85,11 +85,48 @@ test('concurrent opens do not start duplicate updates', async () => {
 test('bell and notification tab trigger the read action and the badge is hidden on that tab', () => {
   const badge = source.match(/const showAlertBadge = ([\s\S]*?)\n  const unreadNotificationBatch/)
   assert.ok(badge)
-  const visible = new Function('unreadAlertCount', 'communicationAlertsSeen', 'activeTab', 'messagesCategory', `return ${badge[1]}`)
-  assert.equal(visible(2, false, 'overview', 'direct'), true)
-  assert.equal(visible(2, false, 'messages', 'notifications'), false)
-  assert.equal(visible(2, true, 'overview', 'direct'), false)
+  const visible = new Function('unreadAlertCount', 'communicationAlertsSeen', 'activeTab', `return ${badge[1]}`)
+  assert.equal(visible(2, false, 'overview'), true)
+  assert.equal(visible(2, false, 'notifications'), false)
+  assert.equal(visible(2, true, 'overview'), false)
   assert.match(source, /function openNotifications\(\) \{\s*setCommunicationAlertsSeen\(true\)\s*void markAllNotificationsRead\(\)/)
-  assert.match(source, /activeTab === 'messages' && messagesCategory === 'notifications'[\s\S]*?attemptedNotificationBatch\.current !== unreadNotificationBatch[\s\S]*?void markAllNotificationsRead\(\)/)
+  assert.match(source, /activeTab === 'notifications'[\s\S]*?attemptedNotificationBatch\.current !== unreadNotificationBatch[\s\S]*?void markAllNotificationsRead\(\)/)
   assert.match(source, /notificationReadError \? <p role="alert"[\s\S]*?onClick=\{\(\) => void markAllNotificationsRead\(\)\}/)
+})
+
+test('league notifications have their own route and separate sidebar item after profile', () => {
+  assert.match(source, /label: 'Môj profil'[\s\S]*?label: 'RIVA notifikácie', href: '\/profile\?view=notifications'/)
+  assert.match(source, /'RIVA notifikácie': 'notifications'/)
+  assert.match(source, /'messages', 'notifications', 'settings'/)
+  assert.match(source, /activeTab === 'messages' \|\| activeTab === 'notifications' \? <MessagesView[\s\S]*?category=\{activeTab === 'notifications' \? 'notifications' : 'direct'\}/)
+  assert.doesNotMatch(source, /setMessagesCategory|setCategory\('notifications'\)/)
+  assert.match(source, /label === 'RIVA notifikácie' && unreadRivaCount > 0/)
+  assert.match(source, /const unreadCommunicationCount = unreadMessageCount \+ incomingFriendRequests\.length/)
+  assert.match(source, /const unreadRivaCount = notifications\.filter\(\(notification\) => !notification\.read && notification\.type !== 'pair_invitation'\)\.length \+ incomingPairInvitations\.length/)
+  assert.match(source, /const unreadAlertCount = unreadCommunicationCount \+ unreadOtherNotificationCount \+ incomingPairInvitations\.length/)
+  assert.match(source, /window\.location\.hash === '#messages' \? 'notifications'/)
+  assert.match(source, /if \(!user\) \{\s*const next = `\/profile\$\{window\.location\.search\}\$\{window\.location\.hash\}`\s*window\.location\.replace\(`\/auth\/login\?next=\$\{encodeURIComponent\(next\)\}`\)/)
+})
+
+test('the bell opens RIVA notifications regardless of unread type', () => {
+  const body = source.slice(source.indexOf('  function openNotifications() {'), source.indexOf('\n\n  function markRead('))
+  const selected = []
+  let marked = 0
+  const open = new Function('setCommunicationAlertsSeen', 'markAllNotificationsRead', 'setActiveConversationId', 'setActiveTab',
+    `${body}\nreturn openNotifications`)(
+    () => {}, () => { marked++ }, value => selected.push(value), value => selected.push(value),
+  )
+  open()
+  assert.deepEqual(selected, [null, 'notifications'])
+  assert.equal(marked, 1)
+  assert.match(source, /href=\{`\/profile\?view=messages&participantId=\$\{encodeURIComponent\(notification\.senderId\)\}`\}/)
+  assert.match(source, /notification\.type === 'friend_request' \? <a href="\/profile\?view=messages"/)
+})
+
+test('pair invitations are actionable in RIVA notifications, not duplicated in chat', async () => {
+  const chat = await readFile(new URL('../components/friends-chat.tsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(chat, /fetchIncomingPairInvitations|respondToPairInvitation/)
+  assert.match(source, /category === 'notifications' && pairInvitations\.length > 0/)
+  assert.match(source, /answerPairInvitation\(invitation, true\)/)
+  assert.match(source, /answerPairInvitation\(invitation, false\)/)
 })

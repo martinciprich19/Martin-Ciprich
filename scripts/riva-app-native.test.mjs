@@ -10,6 +10,14 @@ const javac = path.join(javaHome, 'bin', 'javac.exe')
 const java = path.join(javaHome, 'bin', 'java.exe')
 const native = path.resolve('android', 'riva-app', 'src', 'sk', 'rivapadel', 'apptest')
 
+test('native notification taps open RIVA notifications', () => {
+  const service = readFileSync(path.join(native, 'RivaMessagingService.java'), 'utf8')
+  assert.match(service, /openApp\.setData\(Uri\.parse\(AppPolicy\.HOME \+ "profile\?view=notifications"\)\)/)
+  const activity = readFileSync(path.join(native, 'MainActivity.java'), 'utf8')
+  assert.match(activity, /AppPolicy\.trusted\(notificationUrl\) \? notificationUrl/)
+  assert.match(activity, /if \(data != null && AppPolicy\.trusted\(data\.toString\(\)\)\) navigate\(data\.toString\(\)\)/)
+})
+
 test('full RIVA app has isolated identity, full home entry, file picker and camera support', () => {
   const manifest = readFileSync(path.resolve('android', 'riva-app', 'AndroidManifest.xml'), 'utf8')
   const gradle = readFileSync(path.resolve('android', 'riva-app', 'app', 'build.gradle'), 'utf8')

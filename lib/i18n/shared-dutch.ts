@@ -97,6 +97,8 @@ export const sharedDutch: Record<string, string> = {
   'Notifikácie sú vypnuté na tomto zariadení.': 'Meldingen zijn uitgeschakeld op dit apparaat.',
   'Akcia sa nepodarila.': 'De actie is mislukt.', 'Lokálne notifikácie · vývoj': 'Lokale meldingen · ontwikkeling',
   'Notifikácie na telefóne': 'Meldingen op je telefoon',
+  'Otvoriť správu': 'Bericht openen',
+  'Otvoriť žiadosti o priateľstvo': 'Vriendschapsverzoeken openen',
   'Pridaj sa do zápasu': 'Doe mee aan een wedstrijd',
   'Zapni si notifikácie a maj prehľad o zápasoch, výzvach a správach. Dôležité upozornenia ti pomôžu rýchlejšie reagovať a ľahšie sa orientovať v aplikácii.': 'Schakel meldingen in en blijf op de hoogte van wedstrijden, uitdagingen en berichten. Belangrijke meldingen helpen je sneller te reageren en gemakkelijker je weg te vinden in de app.',
   'Nejde o vzdialený push; pri zatvorenej aplikácii sa upozornenia nedoručujú.': 'Dit zijn geen pushmeldingen op afstand; meldingen worden niet bezorgd als de app gesloten is.',

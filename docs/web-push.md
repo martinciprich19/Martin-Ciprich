@@ -297,6 +297,12 @@ test reservation reads only that authenticated user's tokens. No local
 notification is reported as a successful Firebase delivery.
 # In-app notification badge
 
+The bell, browser push notifications, and the legacy `/profile#messages` link
+open **RIVA notifications**. Personal conversations remain in **Messages**;
+message and friend-request notifications include a link to the relevant screen.
+If sign-in is required, the requested profile destination is retained.
+Pair invitations are managed in RIVA notifications rather than duplicated in chat.
+
 Opening the bell or the league notifications tab marks the player's notifications
 as read, including applicable announcements, using `mark_notifications_as_read`.
 The bell badge is hidden while the notifications tab is open; new notifications
