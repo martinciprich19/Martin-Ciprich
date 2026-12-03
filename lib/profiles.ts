@@ -185,7 +185,10 @@ export async function deleteMyAccount(): Promise<void> {
   if (!user) throw new Error('Na vymazanie účtu musíš byť prihlásený.')
 
   const { error: avatarError } = await supabase.storage.from('avatars').remove([`${user.id}/avatar`])
-  if (avatarError) console.warn('Profilovú fotku sa nepodarilo odstrániť:', avatarError.message)
+  if (avatarError) {
+    console.error('Profilovú fotku sa nepodarilo odstrániť:', avatarError)
+    throw new Error('Profilovú fotku sa nepodarilo odstrániť. Účet nebol vymazaný, skús to znova.')
+  }
 
   const { error } = await supabase.rpc('delete_my_account')
   if (error) {

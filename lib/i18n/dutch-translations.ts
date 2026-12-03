@@ -1,5 +1,12 @@
 // Explicit Dutch vocabulary shared by t() and the legacy Slovak DOM bridge.
 export const dutchVocabulary: Record<string, string> = {
+  'Report an app bug': 'Een appfout melden',
+  'Bug title': 'Titel van de fout',
+  'Bug description': 'Beschrijving van de fout',
+  'Describe what went wrong, how to reproduce it and what you expected. You can include your device and when it happened. Do not send passwords or other sensitive information.': 'Beschrijf wat er misging, hoe de fout kan worden herhaald en wat je verwachtte. Vermeld eventueel je apparaat en wanneer het gebeurde. Stuur geen wachtwoorden of andere gevoelige gegevens.',
+  'Thank you! Your report was sent to the app administrator.': 'Bedankt! Je melding is naar de appbeheerder verstuurd.',
+  'Could not send your report. Please try again.': 'Je melding kon niet worden verstuurd. Probeer het opnieuw.',
+  'Send report': 'Melding versturen',
   'Map': 'Kaart', 'Book a court': 'Baan reserveren', 'Manage arenas': 'Clubs beheren',
   'Add arena': 'Club toevoegen', 'Edit arena': 'Club bewerken', 'Edit': 'Bewerken', 'Delete': 'Verwijderen',
   'Really delete this arena?': 'Deze club echt verwijderen?', 'Basic details': 'Basisgegevens',

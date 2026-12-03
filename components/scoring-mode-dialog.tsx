@@ -18,7 +18,7 @@ export function ScoringModeDialog({ onConfirm, onCancel, busy, error, children }
     scoring_type: 'golden_point',
     set_format: 'standard',
     third_set_format: 'super_tiebreak',
-    serve_rotation: 'per_game',
+    serve_rotation: 'per_point_first',
   })
 
   useEffect(() => {
@@ -37,13 +37,13 @@ export function ScoringModeDialog({ onConfirm, onCancel, busy, error, children }
         {children}
         <fieldset disabled={busy} className="mt-5 space-y-3">
           <legend className="mb-2 text-sm font-bold">{t('Striedanie podania', 'Serving rotation')}</legend>
-          {(['per_game', 'per_point'] as const).map((value) => (
+          {(['per_point_first', 'per_game'] as const).map((value) => (
             <label key={value} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${settings.serve_rotation === value ? 'border-[#a8e63c] bg-[#a8e63c]/10' : 'border-app-line/15'}`}>
               <input type="radio" name="serve-rotation" value={value} checked={settings.serve_rotation === value} onChange={() => setSettings((current) => ({ ...current, serve_rotation: value }))} className="mt-1 accent-[#a8e63c]" />
               <span><strong className="block">{value === 'per_game' ? t('Jeden hráč celý gem', 'One player per game') : t('Striedanie po každom bode', 'Alternate after each point')}</strong>
                 <span className="mt-1 block text-sm text-app-fg/60">{value === 'per_game'
                   ? t('Jeden hráč podáva celý gem. Ďalší gem podáva súper.', 'One player serves the entire game. The opponents serve the next game.')
-                  : t('Po každom bode sa striedajú hráči podávajúceho tímu.', 'The serving team’s players alternate after each point.')}</span>
+                  : t('Každý gem začína prvý hráč podávajúceho tímu, potom sa spoluhráči striedajú po každom bode.', 'The serving team’s first player starts each game, then teammates alternate after each point.')}</span>
               </span>
             </label>
           ))}

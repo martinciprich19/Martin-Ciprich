@@ -328,13 +328,15 @@ async function loadRoute() {
   let visible = true
   let providerFailure = null
   let match = {
-    id, team_a_sets: 0, team_b_sets: 0,
+    id, set_format: 'standard', team_a_sets: 0, team_b_sets: 0,
     team_a_player1_name: 'Martin', team_a_player2_name: 'Peter',
     team_b_player1_name: 'Jana', team_b_player2_name: 'Eva',
   }
   const supabase = {
-    from: () => ({ select: () => ({ eq: () => ({
-      maybeSingle: async () => ({ data: visible ? match : null, error: null }),
+    from: () => ({ select: (columns) => ({ eq: () => ({
+      maybeSingle: async () => ({ data: visible
+        ? Object.fromEntries(columns.split(',').map(column => column.trim()).map(column => [column, match[column]]))
+        : null, error: null }),
     }) }) }),
   }
   const context = vm.createContext({
@@ -404,7 +406,7 @@ test('language selects separate voices and caches without changing Slovak delive
   assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/abcdefghijklmnopqrst')
 })
 
-test('default Slovak announcer uses Matus, while explicit voice overrides and winner voice remain separate', async () => {
+test('default Slovak announcer uses Matus and winner uses the configured scoring voice', async () => {
   const route = await loadRoute()
   delete route.context.process.env.ELEVENLABS_VOICE_ID
   assert.equal((await route.post('Podáva Tím 1.', { language: 'sk' })).status, 200)
@@ -416,7 +418,7 @@ test('default Slovak announcer uses Matus, while explicit voice overrides and wi
   assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/abcdefghijklmnopqrst')
   route.setMatch({ team_a_sets: 2 })
   assert.equal((await route.post('Zápas vyhral tím jedna. Víťazná dvojica: Martin a Peter.', { language: 'sk' })).status, 200)
-  assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/z2Zs6alQTcDzcMWLuK0e')
+  assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/abcdefghijklmnopqrst')
   assert.equal(JSON.parse(route.calls.at(-1).options.body).voice_settings.speed, 0.9)
 })
 
@@ -652,28 +654,87 @@ test('winner speech names only the actual winning pair of a finished match', asy
   assert.equal((await route.post(first)).status, 400)
   route.setMatch({ team_a_sets: 2, team_b_sets: 1 })
   assert.equal((await route.post(first)).status, 200)
-  assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/z2Zs6alQTcDzcMWLuK0e')
+  assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/2bNrEsM0omyhLiEyOwqY')
   assert.equal(JSON.parse(route.calls.at(-1).options.body).text, first)
   assert.equal((await route.post(second)).status, 400)
   assert.equal((await route.post(first.replace('Martin', 'Someone else'))).status, 400)
   const combinedWinner = `${first} Gem tím jedna. Stav gemov: šesť dva pre tím jedna.`
   assert.equal((await route.post(combinedWinner)).status, 200)
-  assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/z2Zs6alQTcDzcMWLuK0e')
+  assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/2bNrEsM0omyhLiEyOwqY')
   assert.equal((await route.post('Team 1 won the match. The winning pair: Martin and Peter.', { language: 'en' })).status, 200)
-  assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/z2Zs6alQTcDzcMWLuK0e')
+  assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/wAGzRVkxKEs8La0lmdrE')
   route.setMatch({ team_a_sets: 1, team_b_sets: 2 })
   assert.equal((await route.post(second)).status, 200)
   assert.equal(JSON.parse(route.calls.at(-1).options.body).text, second)
   assert.equal(route.calls.length, 4)
   route.context.process.env.ELEVENLABS_VOICE_ID_WINNER = '12345678901234567890'
   assert.equal((await route.post(second)).status, 200)
-  assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/12345678901234567890')
+  assert.equal(route.calls.length, 4)
   route.context.process.env.ELEVENLABS_VOICE_ID_WINNER = 'invalid'
-  assert.equal((await route.post(second)).status, 503)
+  assert.equal((await route.post(second)).status, 200)
   assert.equal((await route.post('Bod pre tím jedna.', { language: 'sk' })).status, 200)
   assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/2bNrEsM0omyhLiEyOwqY')
   assert.equal((await route.post('Point for Team 1.', { language: 'en' })).status, 200)
   assert.equal(route.calls.at(-1).url, 'https://api.elevenlabs.io/v1/text-to-speech/wAGzRVkxKEs8La0lmdrE')
+})
+
+test('quick, QR and PIN winners use the same language voice and model as scoring, including Pro-Set', async () => {
+  for (const identity of [
+    { challenge_id: null, qr_created_by: null },
+    { challenge_id: null, qr_created_by: '123' },
+    { challenge_id: 'challenge-1', qr_created_by: null },
+  ]) {
+    for (const setFormat of ['standard', 'seven_games_no_tiebreak', 'pro_set']) {
+      for (const team of ['a', 'b']) {
+        const route = await loadRoute()
+        route.context.process.env.ELEVENLABS_VOICE_ID = 'abcdefghijklmnopqrst'
+        route.context.process.env.ELEVENLABS_VOICE_ID_EN = 'ABCDEFGHIJKLMNOPQRST'
+        route.context.process.env.ELEVENLABS_VOICE_ID_WINNER = 'invalid'
+        const score = team === 'a'
+          ? { team_a_sets: setFormat === 'pro_set' ? 1 : 2, team_b_sets: 0 }
+          : { team_a_sets: 0, team_b_sets: setFormat === 'pro_set' ? 1 : 2 }
+        route.setMatch({ ...identity, set_format: setFormat, ...score })
+        const names = team === 'a' ? ['Martin', 'Peter'] : ['Jana', 'Eva']
+        const number = team === 'a' ? 1 : 2
+        const announcements = {
+          sk: `Zápas vyhral tím ${number === 1 ? 'jedna' : 'dva'}. Víťazná dvojica: ${names[0]} a ${names[1]}.`,
+          en: `Team ${number} won the match. The winning pair: ${names[0]} and ${names[1]}.`,
+        }
+        for (const language of ['sk', 'en']) {
+          const point = language === 'sk' ? 'Bod pre tím jedna.' : 'Point for Team 1.'
+          assert.equal((await route.post(point, { language })).status, 200)
+          const scoringCall = route.calls.at(-1)
+          assert.equal((await route.post(announcements[language], { language })).status, 200)
+          const winnerCall = route.calls.at(-1)
+          const scoringPayload = JSON.parse(scoringCall.options.body)
+          const winnerPayload = JSON.parse(winnerCall.options.body)
+          assert.equal(winnerCall.url, scoringCall.url)
+          assert.equal(winnerPayload.text, announcements[language])
+          assert.equal(winnerPayload.model_id, scoringPayload.model_id)
+          assert.equal(winnerPayload.language_code, scoringPayload.language_code)
+          assert.deepEqual(winnerPayload.voice_settings, scoringPayload.voice_settings)
+          const suffix = language === 'sk'
+            ? `Gem tím ${number === 1 ? 'jedna' : 'dva'}. Stav gemov: šesť dva pre tím ${number === 1 ? 'jedna' : 'dva'}.`
+            : `Game for Team ${number}. Game score: six two for Team ${number}.`
+          assert.equal((await route.post(`${announcements[language]} ${suffix}`, { language })).status, 200)
+          const combinedCall = route.calls.at(-1)
+          assert.equal(combinedCall.url, scoringCall.url)
+          assert.equal(JSON.parse(combinedCall.options.body).text,
+            `${announcements[language]} ${language === 'sk' ? suffix.replace('Gem', 'Gém') : suffix}`)
+        }
+        assert.equal((await route.post(announcements.sk.replace(names[0], 'Other'))).status, 400)
+      }
+    }
+  }
+})
+
+test('winner screen retains speech fallback and failure notices', async () => {
+  const source = await readFile(new URL('../components/match-view.tsx', import.meta.url), 'utf8')
+  const start = source.indexOf('  if (winner) {')
+  const winnerScreen = source.slice(start, source.indexOf('  return (\n    <section className="live-court mx-auto', start))
+  assert.match(winnerScreen, /\{speechNotices\}/)
+  assert.match(source, /speechStatus === 'fallback'/)
+  assert.match(source, /speechFailure === 'service'/)
 })
 
 test('provider 403 returns the entire original error body and status without truncation', async () => {

@@ -3,7 +3,7 @@ export type GameScore = 0 | 15 | 30 | 40
 export type ScoringType = 'golden_point' | 'advantage'
 export type SetFormat = 'standard' | 'pro_set' | 'seven_games_no_tiebreak'
 export type ThirdSetFormat = 'full_set' | 'super_tiebreak'
-export type ServeRotation = 'per_game' | 'per_point'
+export type ServeRotation = 'per_game' | 'per_point' | 'per_point_first'
 export type MatchSettings = {
   scoring_type: ScoringType
   set_format: SetFormat
@@ -183,7 +183,7 @@ export function parseRecordedMatchStatistics(value: unknown): RecordedMatchStati
   if (row.third_set_format !== undefined && row.third_set_format !== 'full_set' && row.third_set_format !== 'super_tiebreak') {
     throw new Error('Neplatný uložený formát tretieho setu.')
   }
-  if (row.serve_rotation !== undefined && row.serve_rotation !== 'per_game' && row.serve_rotation !== 'per_point') {
+  if (row.serve_rotation !== undefined && row.serve_rotation !== 'per_game' && row.serve_rotation !== 'per_point' && row.serve_rotation !== 'per_point_first') {
     throw new Error('Neplatné uložené pravidlo podania.')
   }
   const completedSets: [number, number][] = row.completed_sets.map((set: unknown) => {
@@ -307,6 +307,11 @@ export function rotateServingPlayer(score: LiveScore): { serving_team: Team; ser
     serving_team: score.serving_team,
     serving_player: score.serving_player === 1 ? 2 : 1,
   }
+}
+
+function nextGameServer(score: LiveScore): { serving_team: Team; serving_player: 1 | 2 } {
+  const server = rotateServer(score)
+  return score.serve_rotation === 'per_point_first' ? { ...server, serving_player: 1 } : server
 }
 
 export function isTiebreak(score: Pick<LiveScore, 'team_a_games' | 'team_b_games' | 'set_format' | 'tiebreak_score'>): boolean {
@@ -488,7 +493,7 @@ export function awardLivePoint(score: LiveScore, team: Team, pointAt = new Date(
       next.team_b_games = 0
       next.tiebreak_score = null
       if (getMatchWinner(next)) next.finished_at = pointAt
-      return withPointHistory(score, { ...next, ...rotateServer({ ...score, serving_team: state.first_team, serving_player: state.first_player }) }, team, pointAt)
+      return withPointHistory(score, { ...next, ...nextGameServer({ ...score, serving_team: state.first_team, serving_player: state.first_player }) }, team, pointAt)
     }
     next.tiebreak_score = state
     return withPointHistory(score, { ...next, ...tiebreakServer(state) }, team, pointAt)
@@ -526,13 +531,13 @@ export function awardLivePoint(score: LiveScore, team: Team, pointAt = new Date(
     next.team_a_games = 0
     next.team_b_games = 0
     if (next.team_a_sets === 1 && next.team_b_sets === 1 && next.third_set_format === 'super_tiebreak') {
-      const server = rotateServer(score)
+      const server = nextGameServer(score)
       next.tiebreak_score = { a: 0, b: 0, first_team: server.serving_team, first_player: server.serving_player }
       return withPointHistory(score, { ...next, ...server }, team, pointAt)
     }
   }
   if (getMatchWinner(next)) next.finished_at = pointAt
-  const result = { ...next, ...rotateServer(score) }
+  const result = { ...next, ...nextGameServer(score) }
   if (isTiebreak(result)) result.tiebreak_score = getTiebreakScore({ ...result, tiebreak_score: null })
   return withPointHistory(score, result, team, pointAt)
 }
@@ -542,7 +547,8 @@ export function resetLiveGame(score: LiveScore): LiveScore {
   return {
     ...score, team_a_game_score: 0, team_b_game_score: 0, advantage_team: null,
     point_history: [...(score.point_history ?? []), createPointHistoryReset(score)],
-    ...(tie ? { tiebreak_score: { ...tie, a: 0, b: 0 }, serving_team: tie.first_team, serving_player: tie.first_player } : {}),
+    ...(tie ? { tiebreak_score: { ...tie, a: 0, b: 0 }, serving_team: tie.first_team, serving_player: tie.first_player }
+      : score.serve_rotation === 'per_point_first' ? { serving_player: 1 as const } : {}),
   }
 }
 

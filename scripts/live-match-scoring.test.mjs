@@ -69,6 +69,61 @@ test('per-game mode rotates all four servers by game and keeps legacy per-point 
   assert.equal(awardLivePoint({ ...initial, serve_rotation: 'per_point' }, 'TEAM_A').serving_player, 2)
 })
 
+test('first-listed player starts every ordinary service game and partners alternate per point', () => {
+  for (const firstTeam of ['TEAM_A', 'TEAM_B']) {
+    let score = { ...initial, serve_rotation: 'per_point_first', serving_team: firstTeam }
+    for (let game = 0; game < 5; game++) {
+      const expectedTeam = game % 2 === 0 ? firstTeam : firstTeam === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A'
+      for (let point = 0; point < 4; point++) {
+        assert.equal(score.serving_team, expectedTeam)
+        assert.equal(score.serving_player, point % 2 + 1)
+        score = awardLivePoint(score, 'TEAM_A')
+      }
+    }
+    assert.equal(score.serving_player, 1)
+  }
+  const reset = resetLiveGame({ ...initial, serve_rotation: 'per_point_first', team_a_game_score: 15, serving_player: 2 })
+  assert.equal(reset.serving_player, 1)
+  assert.equal(awardLivePoint({ ...initial, serve_rotation: 'per_point', serving_team: 'TEAM_B', serving_player: 1, team_a_game_score: 40 }, 'TEAM_A').serving_player, 2)
+  for (const servingTeam of ['TEAM_A', 'TEAM_B']) {
+    let score = { ...initial, serve_rotation: 'per_point_first', serving_team: servingTeam }
+    for (const [index, winner] of ['TEAM_A', 'TEAM_B', 'TEAM_A', 'TEAM_A', 'TEAM_A'].entries()) {
+      assert.equal(score.serving_player, index % 2 + 1)
+      score = awardLivePoint(score, winner)
+    }
+    assert.equal(score.serving_team, servingTeam === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A')
+    assert.equal(score.serving_player, 1)
+  }
+})
+
+test('first-player rotation preserves tiebreak service order and restarts the following game with player one', () => {
+  const before = { ...initial, serve_rotation: 'per_point_first', team_a_games: 5, team_b_games: 6, team_a_game_score: 40, serving_player: 2 }
+  let score = awardLivePoint(before, 'TEAM_A')
+  assert.deepEqual([score.serving_team, score.serving_player], ['TEAM_B', 1])
+  const first = score.tiebreak_score
+  for (let point = 0; point < 6; point++) {
+    assert.deepEqual({ serving_team: score.serving_team, serving_player: score.serving_player }, tiebreakServer(score.tiebreak_score))
+    score = awardLivePoint(score, 'TEAM_A')
+  }
+  assert.deepEqual(first, { a: 0, b: 0, first_team: 'TEAM_B', first_player: 1 })
+  score = awardLivePoint(score, 'TEAM_A')
+  assert.deepEqual([score.serving_team, score.serving_player], ['TEAM_A', 1])
+})
+
+test('first-player rotation is preserved by persisted undo and point-removal replay', () => {
+  let score = { ...initial, serve_rotation: 'per_point_first', point_history: [], point_history_complete: true, set_statistics: [],
+    advantage_team: null, tiebreak_score: null,
+    service_game_statistics: { team_a_won: 0, team_a_lost: 0, team_b_won: 0, team_b_lost: 0 } }
+  for (const team of ['TEAM_A', 'TEAM_B', 'TEAM_A', 'TEAM_A', 'TEAM_A', 'TEAM_B']) {
+    score = awardLivePoint(score, team, '2026-11-03T00:00:00.000Z')
+  }
+  const restored = undoSavedPoint(JSON.parse(JSON.stringify(score)))
+  assert.deepEqual(awardLivePoint(restored, 'TEAM_B', '2026-11-03T00:00:00.000Z'), score)
+  const corrected = removeLastTeamPoint(JSON.parse(JSON.stringify(score)), 'TEAM_A')
+  assert.equal(corrected.serving_team, 'TEAM_A')
+  assert.equal(corrected.serving_player, 2)
+})
+
 test('kiosk team order follows completed sets, reload and set-point correction', () => {
   let score = { ...initial, point_history: [], point_history_complete: true, set_statistics: [],
     advantage_team: null, tiebreak_score: null,

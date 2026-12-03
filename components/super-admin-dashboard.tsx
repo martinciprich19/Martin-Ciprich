@@ -7,6 +7,8 @@ import { ClickerRentals } from '@/components/clicker-rentals'
 import { ArenaSettlements } from '@/components/arena-settlements'
 import { DeviceReloadControl } from '@/components/device-reload-control'
 import { SuperAdminElo } from '@/components/super-admin-elo'
+import { SuperAdminBugReports } from '@/components/super-admin-bug-reports'
+import { SuperAdminSmartReservations } from '@/components/super-admin-smart-reservations'
 import { createClient } from '@/lib/supabase/client'
 import { getErrorMessage } from '@/lib/errors'
 import { isValidBookingUrl } from '@/lib/arenas'
@@ -71,16 +73,18 @@ type Props = {
   audit: AuditEntry[]
 }
 
-type Section = 'overview' | 'arenas' | 'devices' | 'analytics' | 'rentals' | 'settlements' | 'elo' | 'system' | 'audit'
+type Section = 'overview' | 'arenas' | 'devices' | 'analytics' | 'reservations' | 'rentals' | 'settlements' | 'elo' | 'bugs' | 'system' | 'audit'
 
 const sections: { id: Section; label: string; icon: typeof Activity }[] = [
   { id: 'overview', label: 'Prehľad', icon: Activity },
   { id: 'arenas', label: 'Arény a správcovia', icon: Building2 },
   { id: 'devices', label: 'Zariadenia', icon: Tablet },
   { id: 'analytics', label: 'Štatistiky zápasov', icon: Activity },
+  { id: 'reservations', label: 'Rezervácie smart kurtov', icon: ClipboardList },
   { id: 'rentals', label: 'Prenájmy klikrov', icon: ClipboardList },
   { id: 'settlements', label: 'Vyúčtovanie a platby', icon: ClipboardList },
   { id: 'elo', label: 'Opravy ELO', icon: Activity },
+  { id: 'bugs', label: 'Nahlásené chyby', icon: ClipboardList },
   { id: 'system', label: 'Oznámenia', icon: BellRing },
   { id: 'audit', label: 'Audit', icon: ClipboardList },
 ]
@@ -145,9 +149,11 @@ export function SuperAdminDashboard({ arenas, devices, managers, audit }: Props)
         {section === 'arenas' ? <ArenaManagement arenas={arenas} managers={managers} busy={busy} runAction={runAction} /> : null}
         {section === 'devices' ? <DeviceManagement devices={devices} arenas={arenas} busy={busy} runAction={runAction} /> : null}
         {section === 'analytics' ? <SuperAdminMatchAnalytics /> : null}
+        {section === 'reservations' ? <SuperAdminSmartReservations /> : null}
         {section === 'rentals' ? <ClickerRentals superAdmin /> : null}
         {section === 'settlements' ? <ArenaSettlements superAdmin /> : null}
         {section === 'elo' ? <SuperAdminElo /> : null}
+        {section === 'bugs' ? <SuperAdminBugReports /> : null}
         {section === 'system' ? <SystemAnnouncements busy={busy} runAction={runAction} /> : null}
         {section === 'audit' ? <AuditHistory audit={audit} /> : null}
 

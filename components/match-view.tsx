@@ -15,7 +15,7 @@ import { parseMatchAvatars, type MatchAvatars } from '@/lib/live-match-avatars'
 import { speakMatchAnnouncement } from '@/lib/match-speech'
 import { MatchAudio, type MatchSpeechStatus, type MatchSpeechFailure } from '@/lib/match-audio'
 import { isTiebreak, isSuperTiebreak, getTiebreakScore, parsePointHistory, parseTiebreakScore } from '@/lib/live-match-scoring'
-import { awardLivePoint, removeLastTeamPoint, undoSavedPoint, resetLiveGame, getPointAnnouncement, getMatchWinner, getWinnerAnnouncement, parseSetStatistics, parseServiceGameStatistics, type LiveScore, type Team, type GameScore } from '@/lib/live-match-scoring'
+import { awardLivePoint, removeLastTeamPoint, undoSavedPoint, resetLiveGame, getPointAnnouncement, getMatchWinner, getWinnerAnnouncement, parseSetStatistics, parseServiceGameStatistics, type LiveScore, type Team, type GameScore, type ServeRotation } from '@/lib/live-match-scoring'
 import { PauseMatchDialog } from '@/components/pause-match-dialog'
 import { createMatchClickerHandler, type ClickerInputStatus } from '@/lib/match-clicker'
 import { isCountryCode, type CountryCode } from '@/lib/countries'
@@ -27,7 +27,7 @@ type MatchRow = LiveScore & {
   scoring_type: 'golden_point' | 'advantage'
   set_format: 'standard' | 'pro_set' | 'seven_games_no_tiebreak'
   third_set_format: 'full_set' | 'super_tiebreak'
-  serve_rotation: 'per_game' | 'per_point'
+  serve_rotation: ServeRotation
   advantage_team: Team | null
   id: string | number
   challenge_id: string | null
@@ -141,7 +141,7 @@ function normalizeMatch(row: Record<string, unknown>): MatchRow {
   if (thirdSetFormat !== 'full_set' && thirdSetFormat !== 'super_tiebreak') {
     throw new Error('Chýba formát tretieho setu. Spusti SQL migráciu 057.')
   }
-  if (serveRotation !== 'per_game' && serveRotation !== 'per_point') {
+  if (serveRotation !== 'per_game' && serveRotation !== 'per_point' && serveRotation !== 'per_point_first') {
     throw new Error('Chýba pravidlo podania. Spusti SQL migráciu 104.')
   }
   if (row.advantage_team !== null && row.advantage_team !== 'TEAM_A' && row.advantage_team !== 'TEAM_B') {
@@ -944,7 +944,7 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
 
   function selectServer(team: Team, player: 1 | 2) {
     const current = matchRef.current
-    if (viewerMode || !canEditRef.current || !current || writeInFlightRef.current || getMatchWinner(current) || isTiebreak(current) || (current.serve_rotation === 'per_game' && current.team_a_game_score + current.team_b_game_score > 0) || (current.challenge_id !== null && !current.is_pin_activated)) return
+    if (viewerMode || !canEditRef.current || !current || writeInFlightRef.current || getMatchWinner(current) || isTiebreak(current) || (current.serve_rotation === 'per_point_first' && (current.initial_server_chosen || player !== 1)) || (current.serve_rotation === 'per_game' && current.team_a_game_score + current.team_b_game_score > 0) || (current.challenge_id !== null && !current.is_pin_activated)) return
     if (current.initial_server_chosen) historyRef.current.push(snapshot(current))
     persist({ serving_team: team, serving_player: player, initial_server_chosen: true })
     announce(`Podáva Tím ${team === 'TEAM_A' ? 1 : 2}, hráč ${player}.`, `Team ${team === 'TEAM_A' ? 1 : 2}, player ${player} serves.`)
@@ -987,6 +987,29 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
   const loginNotice = needsLogin ? <p role="status" className="court-stat-warning text-center text-xs text-app-amber-200">{t('Nie si prihlásený. Zápas môžeš sledovať, ale skóre môže meniť iba prihlásený organizátor.', 'You are not signed in. You can watch the match, but only the signed-in organizer can change the score.')} <Link href="/auth/login" className="underline">{t('Prihlásiť sa', 'Sign in')}</Link></p> : null
   const avatarNotice = avatarError ? <div className="court-avatar-error" role="alert">{t('Profilové fotky sa nepodarilo načítať. Skontroluj SQL migráciu 051.', 'Profile photos could not be loaded. Check SQL migration 051.')} <button type="button" onClick={() => setAvatarRetry((retry) => retry + 1)}>{t('Skúsiť znova', 'Retry')}</button></div> : null
   const winProbabilityNotice = winProbabilityError ? <p role="alert" className="court-stat-warning text-center text-xs text-app-amber-200">{t('Predzápasovú šancu sa nepodarilo načítať. Skontroluj SQL migráciu 099.', 'Pre-match win chance could not be loaded. Check SQL migration 099.')}</p> : null
+  const speechNotices = <>
+    {language === 'nl' ? <p className="court-status mt-3 text-center text-xs text-app-fg/55">{t('Hlasové hlásenia sú zatiaľ dostupné v angličtine.', 'Voice announcements are currently available in English.')}</p> : null}
+    {muted || speechStatus !== 'ready' ? <p role="status" className="court-status mt-3 text-center text-xs text-app-amber-200">
+      {muted ? t('Hlasové hlásenia sú stíšené.', 'Voice announcements are muted.') : speechStatus === 'fallback'
+          ? t('ElevenLabs nie je dostupný. Hlásenia prehráva slovenský hlas zariadenia.', 'ElevenLabs is unavailable. Announcements use the device’s English voice.')
+        : speechStatus === 'unsupported'
+          ? t('Posledné hlásenie zlyhalo a záložný hlas zariadenia nie je dostupný. Ďalšie hlásenie sa skúsi automaticky.', 'The last announcement failed and the device fallback voice is unavailable. The next announcement will be attempted automatically.')
+          : speechStatus === 'failed'
+            ? t('Hlasové hlásenie zlyhalo. Skontroluj zvuk a nastavenia hlasu zariadenia.', 'Voice announcement failed. Check the device sound and voice settings.')
+            : language === 'sk'
+                ? 'Slovenský hlas nie je dostupný. Nainštaluj alebo povoľ slovenský hlas v nastaveniach zariadenia. Anglický hlas sa nepoužije.'
+                : 'No English voice is available. Install or enable an English voice in the device settings.'}
+    </p> : null}
+    {!muted && speechFailure && speechStatus !== 'ready' ? <p role="status" className="court-status mt-2 text-center text-xs text-app-amber-200">
+      {speechFailure === 'service'
+        ? t('Hlasová služba nevrátila platný zvuk. Skontroluj serverové logy ElevenLabs.', 'The voice service did not return valid audio. Check the ElevenLabs server logs.')
+        : speechFailure === 'network'
+          ? t('Požiadavka na hlas zlyhala alebo vypršala. Skontroluj pripojenie k internetu.', 'The voice request failed or timed out. Check the internet connection.')
+          : speechFailure === 'blocked'
+            ? t('Prehrávanie zablokoval prehliadač. Skontroluj povolenie automatického prehrávania.', 'The browser blocked playback. Check autoplay permissions.')
+            : t('Zvuk sa načítal, ale zariadenie ho nedokázalo prehrať.', 'Audio was loaded, but the device could not play it.')}
+    </p> : null}
+  </>
   function resultPlayer(name: string, slot: number) {
     return <span key={slot} className="result-score-player">{leagueMatch ? <PlayerAvatar name={name} src={avatars?.[slot]} className="size-8 text-xs" /> : null}<span>{name}</span></span>
   }
@@ -1092,6 +1115,7 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
           {loginNotice}
         </div>
         <p role="status" className="text-center text-xs">{isSaving ? t('Ukladám konečný výsledok…', 'Saving final result…') : error ? error : t('Výsledok uložený', 'Result saved')}</p>
+        {speechNotices}
         {leagueMatch ? <p className="court-stat-warning text-center text-xs text-app-accent">{match.result_finalized_at
           ? t('Výsledok je definitívne uložený a započítaný do ELO. Potvrdenia hráčov nie sú potrebné.', 'The result is finalized and counted towards ELO. Player confirmations are not required.')
           : match.official_result_id
@@ -1203,7 +1227,7 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
                   const playerServing = serving && match.serving_player === playerNumber
                   return (
                     <button key={playerNumber} type="button"
-                      disabled={!canEdit || isSaving || Boolean(tie) || (match.serve_rotation === 'per_game' && match.team_a_game_score + match.team_b_game_score > 0) || (match.challenge_id !== null && !match.is_pin_activated)}
+                      disabled={!canEdit || isSaving || Boolean(tie) || (match.serve_rotation === 'per_point_first' && (match.initial_server_chosen || playerNumber !== 1)) || (match.serve_rotation === 'per_game' && match.team_a_game_score + match.team_b_game_score > 0) || (match.challenge_id !== null && !match.is_pin_activated)}
                       onClick={() => selectServer(team, playerNumber)}
                       aria-pressed={playerServing}
                       aria-label={`${t('Nastaviť podanie', 'Set server')}: ${label}, ${t('Hráč', 'Player')} ${playerNumber}`}
@@ -1294,27 +1318,7 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
         </section>
       ) : null}
 
-      {language === 'nl' ? <p className="court-status mt-3 text-center text-xs text-app-fg/55">{t('Hlasové hlásenia sú zatiaľ dostupné v angličtine.', 'Voice announcements are currently available in English.')}</p> : null}
-      {muted || speechStatus !== 'ready' ? <p role="status" className="court-status mt-3 text-center text-xs text-app-amber-200">
-        {muted ? t('Hlasové hlásenia sú stíšené.', 'Voice announcements are muted.') : speechStatus === 'fallback'
-            ? t('ElevenLabs nie je dostupný. Hlásenia prehráva slovenský hlas zariadenia.', 'ElevenLabs is unavailable. Announcements use the device’s English voice.')
-          : speechStatus === 'unsupported'
-            ? t('Posledné hlásenie zlyhalo a záložný hlas zariadenia nie je dostupný. Ďalšie hlásenie sa skúsi automaticky.', 'The last announcement failed and the device fallback voice is unavailable. The next announcement will be attempted automatically.')
-            : speechStatus === 'failed'
-              ? t('Hlasové hlásenie zlyhalo. Skontroluj zvuk a nastavenia hlasu zariadenia.', 'Voice announcement failed. Check the device sound and voice settings.')
-              : language === 'sk'
-                  ? 'Slovenský hlas nie je dostupný. Nainštaluj alebo povoľ slovenský hlas v nastaveniach zariadenia. Anglický hlas sa nepoužije.'
-                  : 'No English voice is available. Install or enable an English voice in the device settings.'}
-      </p> : null}
-      {!muted && speechFailure && speechStatus !== 'ready' ? <p role="status" className="court-status mt-2 text-center text-xs text-app-amber-200">
-        {speechFailure === 'service'
-          ? t('Hlasová služba nevrátila platný zvuk. Skontroluj serverové logy ElevenLabs.', 'The voice service did not return valid audio. Check the ElevenLabs server logs.')
-          : speechFailure === 'network'
-            ? t('Požiadavka na hlas zlyhala alebo vypršala. Skontroluj pripojenie k internetu.', 'The voice request failed or timed out. Check the internet connection.')
-            : speechFailure === 'blocked'
-              ? t('Prehrávanie zablokoval prehliadač. Skontroluj povolenie automatického prehrávania.', 'The browser blocked playback. Check autoplay permissions.')
-              : t('Zvuk sa načítal, ale zariadenie ho nedokázalo prehrať.', 'Audio was loaded, but the device could not play it.')}
-      </p> : null}
+      {speechNotices}
 
       <p className="mt-4 text-center text-xs text-app-fg/35">Skratky: A = bod pre Tím 1 · L = bod pre Tím 2 · Z = späť · M = reset gemu</p>
       {canEdit ? <label className={`flex items-center justify-center gap-2 text-sm text-app-fg/75 ${kioskMode || androidHelper ? '' : 'mt-4'}`}>

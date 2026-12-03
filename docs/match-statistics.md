@@ -1,11 +1,38 @@
 # Finished-match statistics
 
+## Automatic home arena
+
+Apply [111_auto_home_arena.sql](../scripts/111_auto_home_arena.sql) after
+069, 072 and 077. It recalculates existing profiles and updates affected players
+when official matches change. Confirmed and approved results count once per
+match, including registered QR, PIN and manually submitted results. Quick games
+without an official result do not count. A match's arena ID is preferred,
+then its linked live court or challenge arena; otherwise its name must match exactly one arena across all countries,
+ignoring case and surrounding whitespace. Unrecognized or ambiguous names are
+excluded. Arenas outside the player's national league are eligible without
+changing league membership. The highest match count wins;
+ties go to the most recently played arena, then the lowest arena ID.
+
+The calculated arena replaces a manually selected home arena at the next
+recalculation. If no qualifying arena is found, the current home arena is
+retained and the automatic value is cleared.
+
 ## Serving rotation
 
+Apply [110_first_player_serve_rotation.sql](../scripts/110_first_player_serve_rotation.sql)
+after 104 and before deploying this client. New match settings default to
+`per_point_first`: the serving team's first-listed player starts each regular
+game, then teammates alternate after every point. Manual server changes are
+disabled after the initial team is chosen. A regular-game reset starts again
+with player one. Tiebreaks retain their existing one-then-two service order.
+The one-player-per-game option remains available. Existing matches keep their
+stored rotation, including the previous `per_point` rule, so replay and undo
+remain compatible. Rematches inherit their previous match's rule.
+
 Apply [104_live_match_serve_rotation.sql](../scripts/104_live_match_serve_rotation.sql)
-after migrations 077 and 097, before deploying the client. Before a quick, QR or
-PIN match, players can choose one server for the whole game (the default) or the
-previous teammate-per-point rotation. In either mode, tiebreaks use one serve
+after migrations 077 and 097. Before a quick, QR or
+PIN match, players can choose one server for the whole game or the
+teammate-per-point rotation. In either mode, tiebreaks use one serve
 followed by blocks of two. In whole-game mode manual server selection is disabled
 after a game starts, and service statistics use the actual server. The rule is
 stored with the match, used by undo/replay and inherited by rematches. Existing
@@ -70,7 +97,7 @@ are ignored. The helper must be restarted after this update: older versions
 discarded the second press within 400 ms.
 Point-removal announcements for both teams in Slovak and English are explicitly
 allowed by the speech endpoint and use the same configured scoring voice and
-delivery settings as point additions (not the separate match-winner voice).
+delivery settings as point additions and match-winner announcements.
 Slovak synthesis uses `eleven_flash_v2_5` with explicit `language_code: "sk"`
 for all announcements, including point removals and winners. English retains
 `eleven_multilingual_v2`. Audio and in-flight requests are cached separately
@@ -310,8 +337,9 @@ numeric tiebreak: first to at least 7 with a two-point lead, finishing the set
 7:6 or 6:7. `is_tiebreak` is generated from games; `tiebreak_score` stores both
 point counters and the first server. The first player serves one point, then
 players in the existing four-player service order serve two points each.
-The next set starts with the server following the first tiebreak server.
-Regular-game teammate rotation is unchanged. Manual server selection is disabled
+The next set starts with the opposing team; for the `per_point_first` rule its
+first player starts the next regular game. Other rules use the server following
+the first tiebreak server. Manual server selection is disabled
 during tiebreaks; reset restores its first server, undo restores the whole state.
 Tiebreak points count toward totals, streaks and the actual server's point
 statistics, but not break chances or service-game hold percentages.

@@ -142,9 +142,7 @@ export async function POST(request: Request) {
     || (!allowedAnnouncements.has(text) && !isPointAnnouncement(text) && !isWinnerAnnouncement)) {
     return Response.json({ error: 'Neplatné hlásenie alebo zápas.' }, { status: 400 })
   }
-  const voice = isWinnerAnnouncement
-    ? process.env.ELEVENLABS_VOICE_ID_WINNER ?? 'z2Zs6alQTcDzcMWLuK0e'
-    : language === 'en'
+  const voice = language === 'en'
     ? process.env.ELEVENLABS_VOICE_ID_EN ?? 'wAGzRVkxKEs8La0lmdrE'
     : process.env.ELEVENLABS_VOICE_ID ?? 'Y6IUK3gCTk4fxRiN2cGE'
   if (!apiKey || !/^[a-zA-Z0-9]{20}$/.test(voice)) {
@@ -158,7 +156,7 @@ export async function POST(request: Request) {
   try {
     const supabase = await createClient(AbortSignal.timeout(5000))
     const { data, error } = await supabase.from('live_matches')
-      .select('id, team_a_sets, team_b_sets, team_a_player1_name, team_a_player2_name, team_b_player1_name, team_b_player2_name')
+      .select('id, set_format, team_a_sets, team_b_sets, team_a_player1_name, team_a_player2_name, team_b_player1_name, team_b_player2_name')
       .eq('id', body.matchId).maybeSingle()
     if (error) throw error
     if (!data) return Response.json({ error: 'Zápas nie je dostupný.' }, { status: 404 })

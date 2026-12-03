@@ -9,6 +9,7 @@ import { RivaLogo } from '@/components/riva-logo'
 import { InstallAppButton } from '@/components/install-app-button'
 import { PageReloadButton } from '@/components/page-reload-button'
 import { PushNotificationSettings } from '@/components/push-notifications'
+import { BugReportForm } from '@/components/bug-report-form'
 import { disablePushNotifications } from '@/lib/notifications'
 import { playerAccentColor } from '@/lib/player-accent'
 import { useRouter } from 'next/navigation'
@@ -784,8 +785,8 @@ function DeleteAccountModal({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => { if (!deleting) onClose() }}>
       <div role="dialog" aria-modal="true" aria-labelledby="delete-account-title" className="w-full max-w-md rounded-2xl border border-red-400/30 bg-app-panel p-6" onClick={(event) => event.stopPropagation()}>
         <h2 id="delete-account-title" className="text-xl font-black text-red-100">Vymazať účet a dáta?</h2>
-        <p className="mt-3 text-sm leading-6 text-app-fg/55">Táto akcia je trvalá a nedá sa vrátiť späť. Vymažeme tvoj profil, prihlasovacie údaje, profilovú fotku, správy, priateľstvá, notifikácie, dvojice a výzvy. Nepotvrdené zápasy sa zrušia.</p>
-        <p className="mt-2 text-sm leading-6 text-app-fg/55">Odohrané potvrdené zápasy zostanú ostatným hráčom v histórii, ty v nich budeš zobrazený ako „Vymazaný hráč“.</p>
+        <p className="mt-3 text-sm leading-6 text-app-fg/55">Táto akcia je trvalá a nedá sa vrátiť späť. Pokúsi sa odstrániť účet, profilovú fotku a súvisiace údaje; potvrdené zápasy zostávajú v histórii ostatných hráčov.</p>
+        <p className="mt-2 text-sm leading-6 text-app-red-200">Úplné odstránenie údajov a všetkých fotografií zatiaľ nie je zaručené. Tvoje meno môže zostať uložené v detailoch starších zápasov.</p>
         <label className="mt-5 grid gap-2 text-sm font-bold text-app-fg/60">
           <span>Pre potvrdenie napíš <span className="text-app-red-200">{DELETE_CONFIRMATION_WORD}</span></span>
           <input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={deleting} autoFocus autoComplete="off" className="h-11 w-full rounded-lg border border-app-line/10 bg-app-canvas px-4 text-base text-app-fg outline-none focus:border-red-400" />
@@ -861,7 +862,12 @@ const SettingsView = memo(function SettingsView({ language, setLanguage, t, onSa
     </label>
     <label className="grid gap-2 text-xs font-bold text-app-fg/55">{t('Úroveň')}<select value={settings.level} onChange={(event) => update('level', event.target.value)} className="rounded-lg border border-app-line/10 bg-app-canvas px-3 py-2.5 text-sm text-app-fg">{['Začiatočník', 'Mierne pokročilý', 'Pokročilý', 'Expert'].map((level) => <option key={level} value={level}>{t(level)}</option>)}</select></label>
   </> : <label className="grid gap-2 text-xs font-bold text-app-fg/55">{t(label)}<input type={type} readOnly={key === 'email'} value={(settings as unknown as Record<string, string>)[key] ?? ''} onChange={(event) => update(key, event.target.value)} className="rounded-lg border border-app-line/10 bg-app-canvas px-3 py-2.5 text-sm text-app-fg outline-none focus:border-[#ccff00] read-only:opacity-70" /></label>
-  return <div className="mx-auto max-w-[1120px]"><div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[0.22em] text-app-league">RIVA /</p><h1 className="mt-2 text-2xl font-black md:text-3xl">{t('Nastavenia', 'Settings')}</h1><p className="mt-2 text-sm text-app-fg/45">{t('Spravuj svoj profil, súkromie a herné preferencie.', 'Manage your profile, privacy, and game preferences.')}</p></div><button type="button" onClick={save} className="inline-flex items-center gap-2 rounded-lg bg-[#ccff00] px-4 py-3 text-xs font-black text-[#10150d]"><Save size={15} /> {t('Uložiť zmeny', 'Save changes')}</button></div><div className="mt-6 rounded-xl border border-app-line/[0.08] bg-app-canvas/60 p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-sm font-black">{t('Jazyk', 'Language')}</h2><p className="mt-1 text-xs text-app-fg/45">{t('Vyber si jazyk, ktorý sa použije v celej aplikácii.', 'Choose the language used throughout the application.')}</p></div>
+  return <div className="mx-auto max-w-[1120px]"><div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[0.22em] text-app-league">RIVA /</p><h1 className="mt-2 text-2xl font-black md:text-3xl">{t('Nastavenia', 'Settings')}</h1><p className="mt-2 text-sm text-app-fg/45">{t('Spravuj svoj profil, súkromie a herné preferencie.', 'Manage your profile, privacy, and game preferences.')}</p></div><button type="button" onClick={save} className="inline-flex items-center gap-2 rounded-lg bg-[#ccff00] px-4 py-3 text-xs font-black text-[#10150d]"><Save size={15} /> {t('Uložiť zmeny', 'Save changes')}</button></div>
+    <details className="mt-6 rounded-xl border border-app-line/10 bg-app-canvas/60 p-4">
+      <summary className="cursor-pointer text-sm font-bold text-app-league">{t('Nahlásiť chybu aplikácie', 'Report an app bug')}</summary>
+      <BugReportForm />
+    </details>
+    <div className="mt-6 rounded-xl border border-app-line/[0.08] bg-app-canvas/60 p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-sm font-black">{t('Jazyk', 'Language')}</h2><p className="mt-1 text-xs text-app-fg/45">{t('Vyber si jazyk, ktorý sa použije v celej aplikácii.', 'Choose the language used throughout the application.')}</p></div>
     <div className="flex items-center gap-2" role="group" aria-label={t('Jazyk', 'Language')}>
       {([
         { code: 'sk', label: 'Slovenčina', flag: 'sk' },
@@ -1279,7 +1285,7 @@ function formatSeason(seasonStart: string | null, language: string) {
 
 const ProfileView = memo(function ProfileView({ player, phone, avatarUrl, avatarInputRef, handleAvatarChange, removeAvatar, matches, profileMatches, profileMatchesLoading, profileMatchesError, matchStats, matchModalOpen, setMatchModalOpen, matchForm, setMatchForm, submitMatch, approveMatch, onOpenMatch }: { onOpenMatch: (matchId: string) => void; player: Player; phone: string; avatarUrl: string | null; avatarInputRef: React.RefObject<HTMLInputElement | null>; handleAvatarChange: (event: React.ChangeEvent<HTMLInputElement>) => void; removeAvatar: () => void; matches: Match[]; profileMatches: ProfileMatch[]; profileMatchesLoading: boolean; profileMatchesError: unknown; matchStats: { total: number; wins: number; losses: number; winRate: number; wonSets: number; lostSets: number; wonGames: number; lostGames: number; elo: number }; matchModalOpen: boolean; setMatchModalOpen: (open: boolean) => void; matchForm: { date: string; arena: string; teammate: string; opponents: string; set1: string; set2: string; set3: string }; setMatchForm: React.Dispatch<React.SetStateAction<{ date: string; arena: string; teammate: string; opponents: string; set1: string; set2: string; set3: string }>>; submitMatch: (event: React.FormEvent) => void; approveMatch: () => void }) {
   const { profileCountry } = useLeague()
-  const { data: arenas = [] } = useSWR<Arena[]>(profileCountry ? ['arenas', profileCountry] : null, () => fetchArenas(profileCountry!))
+  const { data: arenas = [], error: arenasError } = useSWR<Arena[]>(['arenas', 'all'], () => fetchArenas())
   const { data: profile } = useSWR(player.email ? ['profile-bio', player.email] : null, ([, email]) => fetchPlayerProfile(email))
   const { language, t } = useLanguage()
   const { data: rankingProfiles, error: rankingError, isLoading: rankingLoading } = useSWR(
@@ -1296,13 +1302,13 @@ const ProfileView = memo(function ProfileView({ player, phone, avatarUrl, avatar
       : rank == null ? t('Nedostupné', 'Unavailable') : `${rank}. ${t('miesto', 'place')}`
   const effectiveVenueId = player.home_venue_id || player.auto_venue_id
   const homeVenue = arenas.find((arena) => arena.id === effectiveVenueId)
-  const homeVenueDetail = !player.home_venue_id && player.auto_venue_id ? 'Automaticky podľa najnavštevovanejšieho klubu' : undefined
+  const homeVenueDetail = player.auto_venue_id && (!player.home_venue_id || player.home_venue_id === player.auto_venue_id) ? 'Automaticky podľa najnavštevovanejšieho klubu' : undefined
 
   return <div className="mx-auto max-w-[1120px]">
     <div className="mb-8 flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.22em] text-app-league">RIVA /</p><h1 className="mt-2 text-3xl font-black">Môj profil</h1></div><div className="hidden items-center gap-3 sm:flex"><div className="text-right"><p className="font-bold">{player.username}</p><p className="text-xs text-app-fg/45">{player.region}</p></div><AvatarPreview src={avatarUrl} initials={player.username.slice(0, 1)} onRemove={removeAvatar} /></div></div>
     <section className="rounded-2xl border border-app-line/[0.08] bg-app-surface p-6 sm:p-10"><div className="flex flex-col gap-6 sm:flex-row sm:items-center"><div className="relative"><AvatarPreview src={avatarUrl} initials={player.username.slice(0, 1)} size="lg" onRemove={removeAvatar} /><label htmlFor="profile-avatar-upload" className="absolute -bottom-2 -right-2 flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl bg-[var(--profile-avatar-color,#ccff00)] text-xl font-black text-[#10150d]">⌾</label></div><div className="flex-1"><h2 className="text-4xl font-black">{player.username}</h2><p className="mt-1 text-lg text-app-fg/45">{player.email}</p><div className="mt-4 flex flex-wrap gap-2"><span className="rounded-lg bg-[var(--profile-avatar-color,#ccff00)] px-3 py-2 text-xs font-black text-[#10150d]">{player.region}</span><span className="rounded-lg bg-app-selected px-3 py-2 text-xs font-bold">{player.level}</span><span className="rounded-lg border border-[var(--profile-avatar-color,#ccff00)] bg-app-overlay/5 px-3 py-2 text-xs font-bold text-[var(--profile-avatar-color,#ccff00)]">{matchStats.elo} ELO</span></div></div></div></section>
     <section className="mt-6 rounded-xl border border-app-line/[0.08] bg-app-surface p-5"><h2 className="text-sm font-bold">{t('Profilový popis', 'About me')}</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-app-fg/65">{profile?.bio.trim() || t('Bio zatiaľ nie je vyplnené.', 'No Bio added yet.')}</p></section><input ref={avatarInputRef} id="profile-avatar-upload" type="file" accept="image/*" onChange={handleAvatarChange} className="sr-only" />
-    <div className="mt-8 grid gap-6 lg:grid-cols-2"><InfoCard title="Osobné údaje"><InfoRow label="Meno:" value={player.username} /><InfoRow label={profileCountry === 'NL' ? t('Provincia:') : t('Kraj:')} value={player.region} /><InfoRow label="Úroveň:" value={player.level} /><HomeArenaInfoRow email={player.email} arenas={arenas} homeVenueId={player.home_venue_id} autoVenueId={player.auto_venue_id} /><DominantHandInfoRow email={player.email} value={player.dominant_hand} /><InfoRow label="Telefón:" value={phone || 'Neuvedené'} /><InfoRow label="Dátum registrácie:" value={player.created_at ? new Intl.DateTimeFormat(language === 'nl' ? 'nl-NL' : language === 'en' ? 'en-GB' : 'sk-SK', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(player.created_at)) : 'Neuvedené'} /></InfoCard><InfoCard title="Štatistiky ELO"><InfoRow label="Aktuálne ELO:" value={`${player.elo} ELO`} highlight /><InfoRow label="ELO od registrácie:" value={`${player.career_elo} ELO`} /><InfoRow label="Najvyššie ELO:" value={`${player.highest_elo} ELO`} /><InfoRow label="Aktuálna sezóna:" value={formatSeason(player.elo_season_start, language)} /><InfoRow label={profileCountry === 'NL' ? t('Provinčná pozícia:', 'Province ranking:') : t('Krajská pozícia:', 'Regional ranking:')} value={rankingValue(positions?.regional)} /><InfoRow label={t('Národná pozícia:', 'National ranking:')} value={rankingValue(positions?.national)} /></InfoCard></div>
+    <div className="mt-8 grid gap-6 lg:grid-cols-2"><InfoCard title="Osobné údaje"><InfoRow label="Meno:" value={player.username} /><InfoRow label={profileCountry === 'NL' ? t('Provincia:') : t('Kraj:')} value={player.region} /><InfoRow label="Úroveň:" value={player.level} /><HomeArenaInfoRow email={player.email} arenas={arenas} arenasError={arenasError} homeVenueId={player.home_venue_id} autoVenueId={player.auto_venue_id} /><DominantHandInfoRow email={player.email} value={player.dominant_hand} /><InfoRow label="Telefón:" value={phone || 'Neuvedené'} /><InfoRow label="Dátum registrácie:" value={player.created_at ? new Intl.DateTimeFormat(language === 'nl' ? 'nl-NL' : language === 'en' ? 'en-GB' : 'sk-SK', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(player.created_at)) : 'Neuvedené'} /></InfoCard><InfoCard title="Štatistiky ELO"><InfoRow label="Aktuálne ELO:" value={`${player.elo} ELO`} highlight /><InfoRow label="ELO od registrácie:" value={`${player.career_elo} ELO`} /><InfoRow label="Najvyššie ELO:" value={`${player.highest_elo} ELO`} /><InfoRow label="Aktuálna sezóna:" value={formatSeason(player.elo_season_start, language)} /><InfoRow label={profileCountry === 'NL' ? t('Provinčná pozícia:', 'Province ranking:') : t('Krajská pozícia:', 'Regional ranking:')} value={rankingValue(positions?.regional)} /><InfoRow label={t('Národná pozícia:', 'National ranking:')} value={rankingValue(positions?.national)} /></InfoCard></div>
     <div className="mt-8"><h2 className="text-xl font-black">Štatistiky zápasov</h2></div>
     <section className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><MatchStatCard label="Odohraté zápasy" value={profileMatchesLoading || profileMatchesError ? '–' : String(matchStats.total)} detail="Celkový počet zápasov" /><MatchStatCard label="Výhry" value={profileMatchesLoading || profileMatchesError ? '–' : String(matchStats.wins)} detail="Vyhraté zápasy" /><MatchStatCard label="Prehry" value={profileMatchesLoading || profileMatchesError ? '–' : String(matchStats.losses)} detail="Ostatné zápasy" /><MatchStatCard label="Úspešnosť" value={profileMatchesLoading || profileMatchesError ? '–' : `${matchStats.winRate}%`} detail="Win rate" progress={matchStats.winRate} /><MatchStatCard label="Vyhraté sety" value={profileMatchesLoading || profileMatchesError ? '–' : String(matchStats.wonSets)} detail="Celkový počet" /><MatchStatCard label="Prehraté sety" value={profileMatchesLoading || profileMatchesError ? '–' : String(matchStats.lostSets)} detail="Celkový počet" /><MatchStatCard label="Vyhraté gemy" value={profileMatchesLoading || profileMatchesError ? '–' : String(matchStats.wonGames)} detail="Celkový počet" /><MatchStatCard label="Prehraté gemy" value={profileMatchesLoading || profileMatchesError ? '–' : String(matchStats.lostGames)} detail="Celkový počet" />    <ProfileServeStatistics profileId={player.profile_id} /><RecentFormCard matches={profileMatches.filter(isCountedMatch)} isLoading={profileMatchesLoading} error={profileMatchesError} /></section><section className="mt-8 rounded-2xl border border-app-line/[0.08] bg-app-surface p-6 sm:p-8">
       <div className="flex items-end justify-between border-b border-app-line/[0.08] pb-5">
@@ -1345,6 +1351,7 @@ const ProfileView = memo(function ProfileView({ player, phone, avatarUrl, avatar
 })
 
 const MatchRecordModal = memo(function MatchRecordModal({ form, setForm, slots, setSlot, submit, onClose }: { form: Record<string, string>; setForm: React.Dispatch<React.SetStateAction<Record<string, string>>>; slots: MatchPlayerSlots; setSlot: (field: MatchPlayerField, slot: MatchPlayerSlot) => void; submit: (event: React.FormEvent) => void; onClose: () => void }) {
+  const { t } = useLanguage()
   const { profileCountry } = useLeague()
   const { data: arenas = [] } = useSWR(profileCountry ? ['arenas', profileCountry] : null, ([, membership]) => fetchArenas(membership))
   const { data: players = [], isLoading: playersLoading, error: playersError } = useSWR(profileCountry ? ['match-result-players', profileCountry] : null, ([, membership]) => fetchPlayerProfiles(membership))
@@ -1414,7 +1421,7 @@ const MatchRecordModal = memo(function MatchRecordModal({ form, setForm, slots, 
   }
   const scoreInput = (key: string, label: string, setNumber: number) => {
     const disabled = setNumber === 3 && !scoreValidation.thirdSetEnabled
-    return <input key={key} required={!disabled} disabled={disabled} type="number" min="0" max="7" step="1" inputMode="numeric" aria-label={label} aria-invalid={Boolean(scoreValidation.errors[setNumber]) && Boolean(form[`set${setNumber}a`] || form[`set${setNumber}b`])} aria-describedby={`set-${setNumber}-error`} value={form[key] || ''}
+    return <input key={key} required={!disabled} disabled={disabled} type="number" min="0" max={setNumber === 3 && form.thirdSetFormat === 'super_tiebreak' ? 2147483647 : 7} step="1" inputMode="numeric" aria-label={label} aria-invalid={Boolean(scoreValidation.errors[setNumber]) && Boolean(form[`set${setNumber}a`] || form[`set${setNumber}b`])} aria-describedby={`set-${setNumber}-error`} value={form[key] || ''}
       onChange={(event) => setForm((current) => {
         const next = { ...current, [key]: event.target.value }
         return validateMatchScore(next).thirdSetEnabled ? next : { ...next, set3a: '', set3b: '' }
@@ -1430,6 +1437,13 @@ const MatchRecordModal = memo(function MatchRecordModal({ form, setForm, slots, 
         {scoreInput(`set${setNumber}b`, `Set ${setNumber}, 2. dvojica`, setNumber)}
       </div>
       <p id={`set-${setNumber}-error`} role={showError && scoreValidation.errors[setNumber] ? 'alert' : undefined} className="mt-1 text-xs text-app-red-300">{showError ? scoreValidation.errors[setNumber] : null}</p>
+      {setNumber === 2 && scoreValidation.thirdSetEnabled ? <label className="mt-3 grid gap-2 text-xs font-bold text-app-fg/60">{t('Formát tretieho setu', 'Third-set format')}
+        <select value={form.thirdSetFormat || 'full_set'} onChange={(event) => setForm((current) => ({ ...current, thirdSetFormat: event.target.value, set3a: '', set3b: '' }))} className="rounded-lg border border-app-line/10 bg-app-canvas px-3 py-2.5 text-sm text-app-fg">
+          <option value="full_set">{t('Klasický set', 'Full set')}</option>
+          <option value="super_tiebreak">{t('Super tajbrejk do 10 bodov', 'Super tiebreak to 10 points')}</option>
+        </select>
+        {form.thirdSetFormat === 'super_tiebreak' ? <span className="font-normal">{t('Najmenej 10 bodov a rozdiel aspoň 2 body.', 'At least 10 points and a lead of at least 2 points.')}</span> : null}
+      </label> : null}
     </div>
   }
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><form onSubmit={(event) => {
@@ -1506,7 +1520,8 @@ function DominantHandInfoRow({ email, value }: { email: string; value: DominantH
   </div>
 }
 
-function HomeArenaInfoRow({ email, arenas, homeVenueId, autoVenueId }: { email: string; arenas: Arena[]; homeVenueId: string | null; autoVenueId: string | null }) {
+function HomeArenaInfoRow({ email, arenas, arenasError, homeVenueId, autoVenueId }: { email: string; arenas: Arena[]; arenasError: unknown; homeVenueId: string | null; autoVenueId: string | null }) {
+  const { t } = useLanguage()
   const [selectedArenaId, setSelectedArenaId] = useState(homeVenueId || autoVenueId || '')
   const [isOpen, setIsOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -1515,7 +1530,7 @@ function HomeArenaInfoRow({ email, arenas, homeVenueId, autoVenueId }: { email: 
   useEffect(() => setSelectedArenaId(homeVenueId || autoVenueId || ''), [homeVenueId, autoVenueId])
 
   const selectedArena = arenas.find((arena) => arena.id === selectedArenaId)
-  const isAutoSelected = !homeVenueId && Boolean(autoVenueId)
+  const isAutoSelected = Boolean(autoVenueId && (!homeVenueId || homeVenueId === autoVenueId))
 
   async function save(arenaId: string) {
     if (!arenaId || arenaId === selectedArenaId) {
@@ -1541,7 +1556,7 @@ function HomeArenaInfoRow({ email, arenas, homeVenueId, autoVenueId }: { email: 
   return <div className="flex min-h-14 items-center justify-between border-b border-app-line/[0.06] py-3 text-sm">
     <span className="text-app-fg/55">Domovská aréna:</span>
     <div className="relative flex items-center gap-2">
-      <span className="text-right font-bold">{selectedArena?.name || 'Neuvedená'}{isAutoSelected ? <span className="mt-1 block text-[10px] font-normal text-app-fg/40">Automaticky podľa najnavštevovanejšieho klubu</span> : null}</span>
+      <span className="text-right font-bold">{arenasError ? t('Arény sa nepodarilo načítať.') : selectedArena?.name || 'Neuvedená'}{isAutoSelected ? <span className="mt-1 block text-[10px] font-normal text-app-fg/40">Automaticky podľa najnavštevovanejšieho klubu</span> : null}</span>
       <button type="button" onClick={() => setIsOpen((open) => !open)} disabled={isSaving} aria-label="Upraviť domovskú arénu" aria-expanded={isOpen} title="Upraviť domovskú arénu" className="flex h-8 w-8 items-center justify-center rounded-md text-app-fg/50 hover:bg-app-overlay/10 hover:text-app-league disabled:opacity-50"><Settings size={15} /></button>
       {isOpen ? <div className="absolute right-0 top-full z-20 mt-1 w-64 rounded-lg border border-app-line/10 bg-app-panel p-3 shadow-xl">
         <label htmlFor="home-arena-select" className="mb-2 block text-xs font-bold text-app-fg/60">Domovská aréna</label>
@@ -1549,6 +1564,7 @@ function HomeArenaInfoRow({ email, arenas, homeVenueId, autoVenueId }: { email: 
           <option value="" disabled>Vyber arénu</option>
           {arenas.map((arena) => <option key={arena.id} value={arena.id}>{arena.name}</option>)}
         </select>
+        <p className="mt-2 text-xs text-app-fg/55">{t('Domovský klub sa automaticky upraví podľa najnavštevovanejšieho klubu.')}</p>
         {error ? <p role="alert" className="mt-2 text-xs text-app-red-300">{error}</p> : null}
       </div> : null}
     </div>

@@ -70,7 +70,6 @@ export function PushNotificationSettings({ visible = true, pushAllowed = true, o
   const [userId, setUserId] = useState<string>()
   const [enabled, setEnabled] = useState(false)
   const [localMode, setLocalMode] = useState(false)
-  const [nativeApp, setNativeApp] = useState(false)
   const [supported, setSupported] = useState(false)
   const [needsInstall, setNeedsInstall] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -82,7 +81,6 @@ export function PushNotificationSettings({ visible = true, pushAllowed = true, o
     const local = isLocalNotificationMode()
     const native = Boolean(getNativePushBridge())
     setLocalMode(local)
-    setNativeApp(native)
     const platform = installationPlatform(navigator.userAgent, navigator.platform, navigator.maxTouchPoints)
     const installed = window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
     setNeedsInstall(platform.isIOS && !installed)
@@ -158,13 +156,14 @@ export function PushNotificationSettings({ visible = true, pushAllowed = true, o
   if (!visible) return null
   return (
     <section className="mx-auto my-4 max-w-[1120px] rounded-2xl border border-app-line/10 bg-app-panel p-5">
-      <h2 className="flex items-center gap-2 text-sm font-black"><Bell size={18} className="text-app-league" />{localMode ? t('Lokálne notifikácie · vývoj', 'Local notifications · development') : t('Notifikácie na mobile', 'Mobile notifications')}</h2>
+      <h2 className="flex items-center gap-2 text-sm font-black"><Bell size={18} className="text-app-league" />{localMode ? t('Lokálne notifikácie · vývoj', 'Local notifications · development') : t('Notifikácie na telefóne', 'Notifications on your phone')}</h2>
+      <p className="mt-2 text-sm text-app-fg/60">{t('Zapni si notifikácie a maj prehľad o zápasoch, výzvach a správach. Dôležité upozornenia ti pomôžu rýchlejšie reagovať a ľahšie sa orientovať v aplikácii.', 'Turn on notifications to stay up to date with matches, challenges and messages. Important alerts help you respond faster and navigate the app more easily.')}</p>
       {localMode ? <p className="mt-2 text-sm text-app-fg/60">{t('Nejde o vzdialený push; pri zatvorenej aplikácii sa upozornenia nedoručujú.', 'This is not remote push; alerts are not delivered when the app is closed.')}</p> : null}
       {needsInstall ? <div className="mt-3"><p className="mb-3 text-sm text-app-amber-200">{t('Na iPhone/iPade (iOS 16.4+) pridaj RIVA Padel na plochu a otvor ju z jej ikony.', 'On iPhone/iPad (iOS 16.4+), add RIVA Padel to your home screen and open it from its icon.')}</p><InstallAppButton /></div> : !supported ? <p className="mt-3 text-sm text-app-amber-200">{t('Použi HTTPS a prehliadač s podporou Web Push.', 'Use HTTPS and a browser that supports Web Push.')}</p> : (
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" disabled={busy || !userId} onClick={() => void run(enabled ? 'disable' : 'enable')} className="inline-flex items-center gap-2 rounded-lg bg-[#ccff00] px-4 py-3 text-xs font-black text-[#10150d] disabled:opacity-50">
             {enabled ? <BellOff size={16} /> : <Bell size={16} />}
-            {busy ? t('Spracúvam…', 'Processing…') : enabled ? t('Vypnúť na tomto zariadení', 'Disable on this device') : localMode ? t('Zapnúť lokálne notifikácie', 'Enable local notifications') : nativeApp ? t('Zapnúť natívne notifikácie', 'Enable native notifications') : t('Zapnúť notifikácie na uzamknutej obrazovke', 'Enable lock-screen notifications')}
+            {busy ? t('Spracúvam…', 'Processing…') : enabled ? t('Vypnúť na tomto zariadení', 'Disable on this device') : t('Zapnúť notifikácie', 'Enable notifications')}
           </button>
         </div>
       )}

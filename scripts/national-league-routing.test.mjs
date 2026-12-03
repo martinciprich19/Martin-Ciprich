@@ -216,6 +216,11 @@ test('national routing integrates with existing QR, results, rematch and score g
     for (const file of ['031_player_stats_from_confirmed_matches.sql', '034_seasonal_and_career_elo.sql',
       '035_fix_recalculate_safeupdate.sql', '077_live_match_finalization.sql']) await db.exec(await sql(file))
     await db.exec(await sql('077_live_match_finalization.sql'))
+    await db.exec(await sql('096_qr_cross_country_arenas.sql'))
+    await db.exec(await sql('098_qr_admin_finalization.sql'))
+    await db.exec(await sql('099_live_match_win_probability.sql'))
+    await db.exec(await sql('100_live_match_result_formats.sql'))
+    await db.exec(await sql('100_live_match_result_formats.sql'))
     await db.query('select set_config($1,$2,false)', ['request.jwt.claims', JSON.stringify({
       sub: '00000000-0000-0000-0000-000000000005', email: 'player5@test.invalid',
     })])
@@ -313,5 +318,119 @@ test('national routing integrates with existing QR, results, rematch and score g
     await db.exec('reset role')
     assert.equal((await db.query('select official_result_id from live_matches where id=$1', [quickFinal])).rows[0].official_result_id, null)
     assert.equal((await db.query('select resume_pin from live_matches where id=$1', [quickFinal])).rows[0].resume_pin, null)
+
+    // Finalization and rematches use the latest trigger, including cross-country QR results.
+    const makeFinishedQr = async (id, sets, aSets, bSets, setFormat = 'standard',
+      thirdSetFormat = 'super_tiebreak', arena = 'SK Arena') => {
+      await db.exec('set role anon')
+      await db.query("select create_qr_device_match_with_settings($1,5,6,7,8,$2,$3,'golden_point',$4,$5)",
+        [id, arena, token, setFormat, thirdSetFormat])
+      await db.query("select set_config('request.headers',$1,false)", [JSON.stringify({ 'x-riva-qr-device': token })])
+      await db.query(`update live_matches set completed_sets=$2::jsonb,team_a_sets=$3,team_b_sets=$4,
+        started_at=now()-interval '30 minutes',finished_at=now() where id=$1`,
+      [id, JSON.stringify(sets), aSets, bSets])
+      await db.exec('reset role')
+    }
+    const aWin = '00000000-0000-0000-0000-000000000281'
+    await makeFinishedQr(aWin, [[6, 4], [3, 6], [10, 3]], 2, 1, 'standard', 'super_tiebreak', 'NL Arena')
+    await db.query("select set_config('request.headers','{}',false)")
+    await db.query('select set_config($1,$2,false)', ['request.jwt.claims', JSON.stringify({
+      sub: '00000000-0000-0000-0000-000000000009', email: 'admin@test.invalid',
+    })])
+    await db.exec('set role authenticated')
+    await db.query('select finalize_live_match($1)', [aWin])
+    await db.exec('reset role')
+    const resultA = (await db.query(`select m.* from matches m join live_matches l
+      on m.id::text=l.official_result_id where l.id=$1`, [aWin])).rows[0]
+    assert.equal(resultA.status, 'confirmed')
+    assert.equal(resultA.elo_applied, true)
+    assert.equal(resultA.qr_live_match_id, aWin)
+    assert.equal(resultA.winner_id, 5)
+    assert.deepEqual([resultA.player1_games_won, resultA.player2_games_won], [9, 10])
+    assert.deepEqual(resultA.result_sets.map(set => [set.team1Score, set.team2Score]),
+      [[6, 4], [3, 6], [10, 3]])
+
+    const bWin = '00000000-0000-0000-0000-000000000282'
+    const bNext = '00000000-0000-0000-0000-000000000283'
+    await makeFinishedQr(bWin, [[6, 4], [3, 6], [3, 10]], 1, 2)
+    await db.query("select set_config('request.jwt.claims','{}',false)")
+    await db.exec('set role anon')
+    await db.query('select create_live_match_rematch($1,$2,$3,array[0,2,1,3]::smallint[])',
+      [bWin, bNext, token])
+    await db.exec('reset role')
+    const resultB = (await db.query(`select m.* from matches m join live_matches l
+      on m.id::text=l.official_result_id where l.id=$1`, [bWin])).rows[0]
+    assert.equal(resultB.status, 'confirmed')
+    assert.equal(resultB.elo_applied, true)
+    assert.equal(resultB.winner_id, 7)
+    assert.equal(resultB.arena_name, 'SK Arena')
+    assert.equal(resultB.country_code, 'NL')
+    assert.equal(resultB.qr_live_match_id, bWin)
+    assert.deepEqual([resultB.player1_games_won, resultB.player2_games_won], [9, 10])
+    assert.equal((await db.query('select third_set_format from live_matches where id=$1', [bNext])).rows[0].third_set_format, 'super_tiebreak')
+
+    for (const [id, lastSet, valid] of [
+      ['00000000-0000-0000-0000-000000000284', [12, 10], true],
+      ['00000000-0000-0000-0000-000000000285', [10, 9], false],
+      ['00000000-0000-0000-0000-000000000286', [9, 3], false],
+    ]) {
+      await makeFinishedQr(id, [[6, 4], [3, 6], lastSet], 2, 1)
+      await db.exec('set role anon')
+      if (valid) await db.query('select finalize_live_match($1)', [id])
+      else await assert.rejects(db.query('select finalize_live_match($1)', [id]), /Super tajbrejk/)
+      await db.exec('reset role')
+      const state = (await db.query('select official_result_id,result_finalized_at from live_matches where id=$1', [id])).rows[0]
+      assert.equal(state.official_result_id !== null, valid)
+      assert.equal(state.result_finalized_at !== null, valid)
+    }
+
+    for (const [id, setFormat, sets] of [
+      ['00000000-0000-0000-0000-000000000287', 'standard', [[7, 6], [6, 4]]],
+      ['00000000-0000-0000-0000-000000000288', 'seven_games_no_tiebreak', [[7, 6], [7, 3]]],
+    ]) {
+      await makeFinishedQr(id, sets, 2, 0, setFormat, 'full_set')
+      await db.exec('set role anon')
+      await db.query('select finalize_live_match($1)', [id])
+      await db.exec('reset role')
+      assert.ok((await db.query('select official_result_id from live_matches where id=$1', [id])).rows[0].official_result_id)
+    }
+    const invalidStandard = '00000000-0000-0000-0000-000000000289'
+    await makeFinishedQr(invalidStandard, [[8, 6], [6, 3]], 2, 0, 'standard', 'full_set')
+    await db.exec('set role anon')
+    await assert.rejects(db.query('select finalize_live_match($1)', [invalidStandard]), /klasickeho setu/)
+    await db.exec('reset role')
+
+    const proSet = '00000000-0000-0000-0000-000000000291'
+    await db.exec('set role anon')
+    await db.query("select create_qr_device_match_with_settings($1,5,6,7,8,'NL Arena',$2,'golden_point','standard','full_set')",
+      [proSet, token])
+    await db.query('update live_matches set set_format=$2 where id=$1', [proSet, 'pro_set'])
+    await db.query(`update live_matches set completed_sets='[[9,8]]',team_a_sets=1,
+      started_at=now()-interval '30 minutes',finished_at=now() where id=$1`, [proSet])
+    await db.query('select finalize_live_match($1)', [proSet])
+    await db.exec('reset role')
+    assert.ok((await db.query('select official_result_id from live_matches where id=$1', [proSet])).rows[0].official_result_id)
+
+    await db.exec(`insert into challenges(id,challenger_1_id,challenger_2_id,challenged_1_id,challenged_2_id,status,arena_id)
+      values (10,5,6,7,8,'accepted',2)`)
+    const challengeLive = (await db.query(`insert into live_matches
+      (challenge_id,match_pin,is_pin_activated,third_set_format)
+      values ('10','1010',true,'super_tiebreak') returning id`)).rows[0].id
+    await db.exec('set role anon')
+    await db.query(`update live_matches set completed_sets='[[6,4],[3,6],[10,3]]',team_a_sets=2,team_b_sets=1,
+      started_at=now()-interval '30 minutes',finished_at=now() where id=$1`, [challengeLive])
+    await db.query('select finalize_live_match($1)', [challengeLive])
+    const challengeNext = '00000000-0000-0000-0000-000000000290'
+    await db.query('select create_live_match_rematch($1,$2,$3,array[0,1,2,3]::smallint[])',
+      [challengeLive, challengeNext, token])
+    await db.exec('reset role')
+    const challengeResult = (await db.query(`select m.* from matches m join live_matches l
+      on m.id::text=l.official_result_id where l.id=$1`, [challengeLive])).rows[0]
+    assert.equal(challengeResult.status, 'confirmed')
+    assert.equal(challengeResult.elo_applied, true)
+    assert.equal(challengeResult.qr_live_match_id, null)
+    assert.deepEqual([challengeResult.player1_id, challengeResult.team1_player2_id,
+      challengeResult.player2_id, challengeResult.team2_player2_id], [5, 6, 7, 8])
+    assert.deepEqual([challengeResult.player1_games_won, challengeResult.player2_games_won], [9, 10])
   } finally { await db.close() }
 })

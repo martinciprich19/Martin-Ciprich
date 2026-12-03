@@ -50,3 +50,16 @@ test('falls back to stored totals when set scores are missing; parses legacy for
   assert.deepEqual(detail.teams.map((team) => [team.setsWon, team.gamesWon]), [[2, 18], [1, 13]])
   assert.deepEqual(parseSets('[[6,3],[7,6]]').map((set) => [set.team1Score, set.team2Score, set.winner]), [[6, 3, 1], [7, 6, 1]])
 })
+
+test('match history can retain the name of a deleted player without changing scores or ELO deltas', () => {
+  const deletedProfiles = profiles.map((profile) => profile.id === 1
+    ? { ...profile, email: 'deleted-1@deleted.spl.invalid', avatar_url: null }
+    : profile)
+  const detail = buildMatchDetail(baseRow, deletedProfiles)
+  const formerPlayer = detail.teams[0].players[0]
+  assert.equal(formerPlayer.name, 'Player 1')
+  assert.equal(formerPlayer.deleted, true)
+  assert.equal(formerPlayer.avatarUrl, null)
+  assert.deepEqual(detail.teams.map((team) => [team.setsWon, team.gamesWon, team.seasonDelta, team.careerDelta]), [[2, 18, 16, 12], [1, 13, -16, -12]])
+  assert.equal(detail.teams[1].players[0].name, 'Player 3')
+})

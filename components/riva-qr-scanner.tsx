@@ -8,6 +8,7 @@ import { useLanguage } from '@/components/language-provider'
 import { useLeague } from '@/components/league-provider'
 import { createClient } from '@/lib/supabase/client'
 import { getErrorMessage } from '@/lib/errors'
+import { isMissingFirstPlayerRotation } from '@/lib/serve-rotation-error'
 import { getRivaPairId, getRivaProfilePath } from '@/lib/riva-qr'
 import { fetchArenas } from '@/lib/arenas'
 import useSWR from 'swr'
@@ -115,6 +116,9 @@ export function RivaQrScanner({ onClose, kioskMode = false, courtId = null }: { 
       })
       if (creationError?.code === 'PGRST202') {
         throw new Error(tRef.current('V Supabase spusti SQL migráciu 104 pre nastavenie podania.', 'Apply SQL migration 104 in Supabase for serving settings.'))
+      }
+      if (creationError && isMissingFirstPlayerRotation(creationError, settings.serve_rotation)) {
+        throw new Error(tRef.current('V Supabase spusti SQL migráciu 110 pre nové pravidlo podania.', 'Apply SQL migration 110 in Supabase for the new serving rule.'))
       }
       if (creationError) throw creationError
       if (typeof data !== 'string' || !/^[0-9a-f-]{36}$/i.test(data)) {

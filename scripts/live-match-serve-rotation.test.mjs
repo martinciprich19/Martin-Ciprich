@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
+import { isMissingFirstPlayerRotation } from '../lib/serve-rotation-error.ts'
 
 test('serve rotation migration preserves legacy games and wires all creation paths and rematches', async () => {
   const db = new PGlite()
@@ -33,6 +34,9 @@ test('serve rotation migration preserves legacy games and wires all creation pat
     const migration = await readFile(new URL('./104_live_match_serve_rotation.sql', import.meta.url), 'utf8')
     await db.exec(migration)
     await db.exec(migration)
+    const firstPlayerMigration = await readFile(new URL('./110_first_player_serve_rotation.sql', import.meta.url), 'utf8')
+    await db.exec(firstPlayerMigration)
+    await db.exec(firstPlayerMigration)
     const id = '00000000-0000-0000-0000-000000000001'
     const next = '00000000-0000-0000-0000-000000000002'
     assert.equal((await db.query('select serve_rotation from live_matches where id=$1', [id])).rows[0].serve_rotation, 'per_point')
@@ -47,13 +51,32 @@ test('serve rotation migration preserves legacy games and wires all creation pat
       await db.exec(call)
       assert.equal((await db.query('select serve_rotation from live_matches where id=$1', [id])).rows[0].serve_rotation, 'per_game')
     }
+    const firstPlayerCalls = calls.map(call => call.replace("'per_game'", "'per_point_first'"))
+    for (const call of firstPlayerCalls) {
+      await db.exec("update live_matches set serve_rotation='per_point' where id='00000000-0000-0000-0000-000000000001'")
+      await db.exec(call)
+      assert.equal((await db.query('select serve_rotation from live_matches where id=$1', [id])).rows[0].serve_rotation, 'per_point_first')
+    }
     await assert.rejects(db.exec("select public.activate_live_match_pin_with_settings('1234','golden_point','standard','full_set','invalid')"), /Neplatne/)
     await db.query('select public.create_live_match_rematch($1,$2,$3,$4::smallint[])', [id, next, 'token', [0, 1, 2, 3]])
-    assert.equal((await db.query('select serve_rotation from live_matches where id=$1', [next])).rows[0].serve_rotation, 'per_game')
+    assert.equal((await db.query('select serve_rotation from live_matches where id=$1', [next])).rows[0].serve_rotation, 'per_point_first')
     await db.query('update live_matches set started_at=now() where id=$1', [id])
     await assert.rejects(db.query("update live_matches set serve_rotation='per_point' where id=$1", [id]), /Pravidla/)
-    assert.equal((await db.query('select public.live_statistics_snapshot(live_matches) as snapshot from live_matches where id=$1', [id])).rows[0].snapshot.serve_rotation, 'per_game')
+    assert.equal((await db.query('select public.live_statistics_snapshot(live_matches) as snapshot from live_matches where id=$1', [id])).rows[0].snapshot.serve_rotation, 'per_point_first')
     await db.exec('set role anon')
     await assert.rejects(db.query("select public.set_live_serve_rotation($1,'per_point')", [id]), /permission denied/)
   } finally { await db.close() }
+})
+
+test('new rotation is the selectable default and missing migration errors are specific', async () => {
+  const dialog = await readFile(new URL('../components/scoring-mode-dialog.tsx', import.meta.url), 'utf8')
+  const view = await readFile(new URL('../components/match-view.tsx', import.meta.url), 'utf8')
+  assert.match(dialog, /serve_rotation: 'per_point_first'/)
+  assert.match(dialog, /\['per_point_first', 'per_game'\]/)
+  assert.match(view, /current\.serve_rotation === 'per_point_first' && \(current\.initial_server_chosen \|\| player !== 1\)/)
+  assert.match(view, /match\.serve_rotation === 'per_point_first' && \(match\.initial_server_chosen \|\| playerNumber !== 1\)/)
+  assert.equal(isMissingFirstPlayerRotation({ code: '23514', message: 'check constraint "live_serve_rotation"' }, 'per_point_first'), true)
+  assert.equal(isMissingFirstPlayerRotation({ code: 'P0001', message: 'Neplatne pravidlo podania.' }, 'per_point_first'), true)
+  assert.equal(isMissingFirstPlayerRotation({ code: 'P0001', message: 'PIN is invalid' }, 'per_point_first'), false)
+  assert.equal(isMissingFirstPlayerRotation({ code: '23514', message: 'check constraint "live_serve_rotation"' }, 'per_game'), false)
 })

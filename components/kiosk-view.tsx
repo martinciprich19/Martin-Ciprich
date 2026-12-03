@@ -1,11 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Delete, LoaderCircle, LockKeyhole } from 'lucide-react'
+import { ArrowLeft, Delete, LoaderCircle, LockKeyhole } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { useLanguage } from '@/components/language-provider'
 import { ScoringModeDialog } from '@/components/scoring-mode-dialog'
 import type { MatchSettings } from '@/lib/live-match-scoring'
 import { getErrorMessage } from '@/lib/errors'
+import { isMissingFirstPlayerRotation } from '@/lib/serve-rotation-error'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useKioskInactivity } from '@/lib/use-kiosk-inactivity'
 import { createQrDeviceToken, saveQrDeviceToken } from '@/lib/qr-match-device'
@@ -14,6 +16,7 @@ const PIN_LENGTH = 4
 
 export function KioskView() {
   const router = useRouter()
+  const { t } = useLanguage()
   const searchParams = useSearchParams()
   const requestedCourtId = searchParams.get('courtId')
   const courtId = requestedCourtId && /^[1-9]\d*$/.test(requestedCourtId) && Number.isSafeInteger(Number(requestedCourtId))
@@ -102,6 +105,9 @@ export function KioskView() {
       if (rpcError?.code === 'PGRST202') {
         throw new Error('V Supabase spusti SQL migráciu 104 pre nastavenie podania.')
       }
+      if (rpcError && isMissingFirstPlayerRotation(rpcError, settings.serve_rotation)) {
+        throw new Error('V Supabase spusti SQL migráciu 110 pre nové pravidlo podania.')
+      }
       if (rpcError) throw rpcError
       if (typeof data !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data)) {
         throw new Error('Overenie nevrátilo platný zápas.')
@@ -155,6 +161,12 @@ export function KioskView() {
     <main className="relative isolate flex min-h-[100svh] items-center justify-center overflow-hidden bg-app-ink px-4 py-8 text-app-fg">
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(168,230,60,0.12),transparent_55%)]" />
       <section aria-labelledby="kiosk-heading" className="w-full max-w-md rounded-[2rem] border border-app-line/10 bg-app-court/95 p-6 shadow-2xl backdrop-blur sm:p-9">
+        <button type="button" disabled={isVerifying || choosingRules} onClick={() => {
+          inactivityResetRef.current = true
+          router.push(courtId === null ? '/match?mode=kiosk' : `/match?mode=kiosk&courtId=${courtId}`)
+        }} className="mb-5 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-app-fg/60 transition hover:text-app-accent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#a8e63c] disabled:cursor-wait disabled:opacity-40">
+          <ArrowLeft size={16} aria-hidden="true" />{t('Späť na výber hry', 'Back to game selection')}
+        </button>
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#a8e63c]/20 bg-[#a8e63c]/10 text-app-highlight">
           <LockKeyhole size={26} aria-hidden="true" />
         </div>

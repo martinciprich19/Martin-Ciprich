@@ -72,7 +72,6 @@ function CountryRankingsView({ onMessage, publicView = false }: RankingsViewProp
       setIsLoading(true)
       setLoadError(null)
       try {
-        const profiles = await fetchPlayerProfiles(rankingCountry)
         let myProfileId: string | null = null
         if (!publicView) try {
           const { data: { session }, error: sessionError } = await createClient().auth.getSession()
@@ -90,6 +89,7 @@ function CountryRankingsView({ onMessage, publicView = false }: RankingsViewProp
         } catch (error: unknown) {
           console.warn('Voliteľné údaje prihláseného hráča sa nepodarilo načítať:', getErrorMessage(error, 'Profil sa nepodarilo načítať.'))
         }
+        const profiles = await fetchPlayerProfiles(rankingCountry)
         if (!isActive) return
         setCurrentProfileId(myProfileId)
         setPlayers(profiles
@@ -135,7 +135,7 @@ function CountryRankingsView({ onMessage, publicView = false }: RankingsViewProp
     const showAllRegions = !selectedRegion || selectedRegion === normalizeRankingRegion('Všetky kraje') || selectedRegion === normalizeRankingRegion('Celé Slovensko')
     return players
       .filter((player) => {
-        if (tab === 'arenas') return Boolean(arenaId) && (player.autoVenueId || player.homeVenueId) === arenaId
+        if (tab === 'arenas') return Boolean(arenaId) && (player.homeVenueId || player.autoVenueId) === arenaId
         if (tab === 'european') return true
         return showAllRegions || normalizeRankingRegion(player.region) === selectedRegion
       })

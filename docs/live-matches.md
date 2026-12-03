@@ -95,3 +95,11 @@ remain rejected.
 Apply `scripts/099_live_match_win_probability.sql` after 098 to show the
 pre-match ELO win chance in live-match statistics. It returns only the team
 probability, not individual profile ratings.
+
+Apply `scripts/100_live_match_result_formats.sql` after 099 to restore
+format-aware finalization, including deciding Super Tiebreaks. Super Tiebreak
+points are retained in the result but do not count as games.
+
+Apply `scripts/101_manual_super_tiebreak.sql` after 100 before deploying manual
+result entry with a deciding Super Tiebreak. It preserves player approvals and
+excludes the Super Tiebreak points from the game totals.

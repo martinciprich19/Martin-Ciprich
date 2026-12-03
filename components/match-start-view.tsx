@@ -13,6 +13,7 @@ import { RivaQrScanner } from '@/components/riva-qr-scanner'
 import { getErrorMessage } from '@/lib/errors'
 import { createClient } from '@/lib/supabase/client'
 import { useKioskInactivity } from '@/lib/use-kiosk-inactivity'
+import { isMissingFirstPlayerRotation } from '@/lib/serve-rotation-error'
 
 export function MatchStartView({ kioskMode = false }: { kioskMode?: boolean }) {
   const router = useRouter()
@@ -71,6 +72,9 @@ export function MatchStartView({ kioskMode = false }: { kioskMode?: boolean }) {
         })
         .select('id')
         .single()
+      if (insertError && isMissingFirstPlayerRotation(insertError, settings.serve_rotation)) {
+        throw new Error(t('V Supabase spusti SQL migráciu 110 pre nové pravidlo podania.', 'Apply SQL migration 110 in Supabase for the new serving rule.'))
+      }
       if (insertError) throw insertError
       if (!data || typeof data.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.id)) {
         throw new Error(t('Databáza nevrátila platný zápas.', 'The database did not return a valid match.'))

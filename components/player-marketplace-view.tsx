@@ -210,13 +210,13 @@ function CountryPlayerMarketplaceView({ currentPlayerId, currentPlayerAvatarUrl,
     <div className="mx-auto max-w-[1120px]">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-app-line/10 pb-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-app-league">RIVA / HRÁČI</p>
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-app-league">RIVA /</p>
           <h1 className="mt-2 text-3xl font-black">Nájsť hráčov</h1>
           <p className="mt-2 text-sm text-app-fg/45">Vyhľadaj hráčov RIVA Padel alebo pozri aktívne inzeráty.</p>
         </div>
         <nav className="flex gap-2" aria-label="Matchmaking">
           <button type="button" onClick={() => setActiveTab('players')} aria-pressed={activeTab === 'players'} className={`rounded-lg px-4 py-2.5 text-sm font-bold ${activeTab === 'players' ? 'bg-[#ccff00] text-[#10150d]' : 'border border-app-line/10 text-app-fg/65'}`}>Hráči</button>
-          <button type="button" onClick={() => setActiveTab('listings')} aria-pressed={activeTab === 'listings'} className={`rounded-lg px-4 py-2.5 text-sm font-bold ${activeTab === 'listings' ? 'bg-[#ccff00] text-[#10150d]' : 'border border-app-line/10 text-app-fg/65'}`}>Výzvy</button>
+          <button type="button" onClick={() => setActiveTab('listings')} aria-pressed={activeTab === 'listings'} className={`rounded-lg px-4 py-2.5 text-sm font-bold ${activeTab === 'listings' ? 'bg-[#ccff00] text-[#10150d]' : 'border border-app-line/10 text-app-fg/65'}`}>{t('Pridaj sa do zápasu', 'Join a match')}</button>
         </nav>
       </div>
 

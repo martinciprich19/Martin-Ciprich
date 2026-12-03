@@ -23,6 +23,8 @@ Verify the update affected exactly the intended account. The user must sign out 
 
 ## Available now
 
+- Apply `scripts/112_smart_court_reservations.sql` after 071 and 079 to prepare **Rezervácie smart kurtov**. The Super Admin-only list refreshes every 30 seconds, showing the court, arena, booked interval, current status and last received update. It does not send push notifications or indicate whether a provider connection is healthy. An empty list does not prove that the court is available.
+- This migration does **not** connect to an arena reservation system or expose a webhook. Once the arena supplies its API or webhook specification, implement and test a server-side adapter with separate credentials scoped to each arena, authenticated requests, court mapping, retry/reconciliation and monitoring. The adapter alone may call the service-role-only `ingest_smart_court_reservation` RPC; never give the service-role key to the arena or a browser. Supply RIVA arena and court IDs, a stable external reservation ID, confirmed/cancelled status, start/end timestamps and a reliable source update timestamp with timezone. Newer updates replace older ones, identical retries are harmless, and conflicting updates with the same timestamp are rejected. The adapter must translate the provider's statuses and identify smart courts; there is no smart-court flag in this schema. Only non-personal booking information is stored. Historical reservations are not imported automatically.
 - Apply `scripts/107_arena_booking_links.sql` after 079 before deploying the booking-link UI. In **Arény a správcovia**, add an optional HTTPS booking link when creating an arena, or edit/clear it for an existing arena. A link displays **Rezervovať kurt** on the player's arena card and opens the external booking system in a new tab; without one the button is hidden. This link does not check availability or create a reservation in RIVA. Use public booking URLs, not secret API keys.
 - View all arenas, activate/pause them, and create a club.
 - Paused arenas are excluded from player arena searches and selection lists (including registration and home-club selection) on the next data refresh. Admin panels retain access to paused arenas. This visibility change does not itself revoke kiosk authorization or stop an ongoing match.
@@ -47,6 +49,30 @@ Verify the update affected exactly the intended account. The user must sign out 
   record are excluded. Paused courts/arenas retain their totals. A finished score
   counts even before final result approval; corrections can therefore change
   totals on refresh. Access is independently restricted to Super Admin by the RPC.
+
+## Player bug reports
+
+Apply `scripts/093_app_bug_reports.sql` after migration 079.
+The migration can be reapplied without deleting existing reports. Players can open
+**Nastavenia → Nahlásiť chybu aplikácie** and submit a title (3–150 characters)
+and description (10–5000 characters). Submission is independent of saving profile
+settings. No files, passwords, automatic device telemetry or page query strings
+are collected by this form.
+
+**Super Admin → Nahlásené chyby** lists reports newest first with creation time,
+report ID and reporting Auth account ID. It refreshes every 30 seconds, supports
+pagination and filtering, and allows marking reports resolved or reopening them.
+Status changes are recorded in the existing Super Admin audit log.
+
+Only authenticated accounts can submit; only the trusted Super Admin role can
+read reports or change their status. Players cannot modify or delete submissions
+directly. A stable request UUID makes retries idempotent. Deleting an Auth account
+clears the reporter reference while retaining the submitted report; report text
+is user-provided, so users are warned not to include sensitive information.
+This feature does not send push notifications or email.
+
+Verify database permissions and workflow with
+`node --test scripts/bug-reports.test.mjs scripts/bug-reports-ui.test.mjs`.
 
 ## Not yet implemented
 

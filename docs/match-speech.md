@@ -29,16 +29,18 @@ must be checked by listening to the configured voice. Device fallback speech
 still receives the original text.
 The final point replaces the point/game announcement with the winning team and
 both player names, for example "Zápas vyhral tím jedna. Víťazná dvojica: Martin
-a Peter.". The scoring device waits for a successful save; spectators announce
-the transition to a finished match through Realtime. Loading an already finished
+a Peter.". The scoring device waits for a successful save; other non-viewer match
+screens announce the transition to a finished match through Realtime. Loading an already finished
 match does not replay it. Mute and language selection still apply.
-Winner announcements use the dedicated ElevenLabs voice `z2Zs6alQTcDzcMWLuK0e`
-in both languages, without a synthesized fanfare. Ordinary Slovak and English
-announcer voices are unchanged. It does not run at the end of an ordinary set or while loading a saved result.
-Both the scoring device's successful save and a spectator's unfinished-to-finished
+Winner announcements use the same selected Slovak or English ElevenLabs voice
+as the rest of the match, after a locally generated victory fanfare. This applies
+to quick, QR and PIN matches, including the one-set Pro-Set format. A celebration
+does not run at the end of an ordinary set or while loading a saved result.
+Both the scoring device's successful save and another non-viewer screen's unfinished-to-finished
 Realtime transition use the same once-per-mounted-match celebration guard.
-SpeechSynthesis remains the device fallback; Slovak/English text and names are
-preserved. Mute, navigation and language changes cancel speech.
+SpeechSynthesis remains the device fallback if the provider or playback fails;
+the fallback or failure notice is visible on the final result screen too.
+Slovak/English text and names are preserved. Mute, navigation and language changes cancel speech.
 No external sound file, dependency or SQL migration is required.
 The server verifies winner text against the finished match and its roster in
 Supabase rather than allowing arbitrary name-bearing synthesis.
@@ -59,8 +61,8 @@ priority). Tiebreak reset and undo have distinct localized phrases.
 Configure `ELEVENLABS_API_KEY` and optionally `ELEVENLABS_VOICE_ID` (Slovak,
 defaults to Matus, `Y6IUK3gCTk4fxRiN2cGE`) and
 `ELEVENLABS_VOICE_ID_EN` (English, defaults to `wAGzRVkxKEs8La0lmdrE`) in `.env.local` and in
-the production server environment. Optionally override the winner voice with
-`ELEVENLABS_VOICE_ID_WINNER` (defaults to `z2Zs6alQTcDzcMWLuK0e`).
+the production server environment. The obsolete `ELEVENLABS_VOICE_ID_WINNER`
+setting is ignored; the selected language voice is also used for winners.
 Restart the development server after changing
 these values. An existing deployment environment variable overrides the default;
 set it to the desired voice on the production server and redeploy. Add the

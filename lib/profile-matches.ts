@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/client'
 import { fetchPlayerProfiles } from '@/lib/profiles'
 import type { CountryCode } from '@/lib/countries'
+import type { MatchResultSet } from '@/lib/match-score'
 
 export type ProfileMatch = {
   country_code: CountryCode
@@ -26,7 +27,7 @@ export type ParticipantMatch = {
   team1Name: string
   team2Name: string
   participants: { id: string; name: string }[]
-  sets: { team1Score: number; team2Score: number }[]
+  sets: MatchResultSet[]
   team1SetsWon: number
   team2SetsWon: number
   status: 'pending' | 'confirmed' | 'rejected' | 'cancelled'

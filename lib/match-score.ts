@@ -1,6 +1,8 @@
+export type MatchResultSet = { team1Score: number; team2Score: number; type?: 'super_tiebreak' }
+
 export function validateMatchScore(form: Record<string, string>) {
   const errors: Record<number, string> = {}
-  const sets: { team1Score: number; team2Score: number }[] = []
+  const sets: MatchResultSet[] = []
 
   const validateSet = (setNumber: number) => {
     const first = form[`set${setNumber}a`] ?? ''
@@ -13,14 +15,20 @@ export function validateMatchScore(form: Record<string, string>) {
     const team2Score = Number(second)
     const winnerScore = Math.max(team1Score, team2Score)
     const loserScore = Math.min(team1Score, team2Score)
-    if (!Number.isInteger(team1Score) || !Number.isInteger(team2Score)
-      || loserScore < 0
-      || !((winnerScore === 6 && loserScore <= 4)
-        || (winnerScore === 7 && (loserScore === 5 || loserScore === 6)))) {
-      errors[setNumber] = 'Neplatný výsledok setu. Povolené: 6:0 až 6:4, 7:5 alebo 7:6 (aj opačne).'
+    const superTiebreak = setNumber === 3 && form.thirdSetFormat === 'super_tiebreak'
+    const validScores = /^\d+$/.test(first) && /^\d+$/.test(second)
+      && Number.isSafeInteger(team1Score) && Number.isSafeInteger(team2Score)
+      && winnerScore <= 2147483647
+    const validResult = superTiebreak
+      ? winnerScore >= 10 && winnerScore - loserScore >= 2
+      : (winnerScore === 6 && loserScore <= 4) || (winnerScore === 7 && (loserScore === 5 || loserScore === 6))
+    if (!validScores || !validResult) {
+      errors[setNumber] = superTiebreak
+        ? 'Super tajbrejk musí skončiť aspoň 10 bodmi a rozdielom minimálne dvoch bodov.'
+        : 'Neplatný výsledok setu. Povolené: 6:0 až 6:4, 7:5 alebo 7:6 (aj opačne).'
       return null
     }
-    const set = { team1Score, team2Score }
+    const set: MatchResultSet = { team1Score, team2Score, ...(superTiebreak ? { type: 'super_tiebreak' as const } : {}) }
     sets.push(set)
     return team1Score > team2Score ? 1 : 2
   }

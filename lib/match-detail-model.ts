@@ -56,7 +56,7 @@ export type MatchDetailPlayer = {
   isSubmitter: boolean
 }
 
-export type MatchDetailSet = { team1Score: number; team2Score: number; winner: 1 | 2 | null; tiebreak: boolean }
+export type MatchDetailSet = { team1Score: number; team2Score: number; winner: 1 | 2 | null; tiebreak: boolean; superTiebreak: boolean }
 
 export type MatchDetailTeam = {
   players: MatchDetailPlayer[]
@@ -102,7 +102,7 @@ export function parseSets(value: unknown): MatchDetailSet[] {
     try { raw = JSON.parse(raw) } catch { return [] }
   }
   if (!Array.isArray(raw)) return []
-  return raw.flatMap((item) => {
+  return raw.flatMap((item, index) => {
     const pair = Array.isArray(item)
       ? [item[0], item[1]]
       : item && typeof item === 'object'
@@ -112,8 +112,9 @@ export function parseSets(value: unknown): MatchDetailSet[] {
     const team2Score = toNumber(pair[1])
     if (team1Score === null || team2Score === null) return []
     const winner = team1Score > team2Score ? 1 : team2Score > team1Score ? 2 : null
-    const tiebreak = (team1Score === 7 && team2Score === 6) || (team1Score === 6 && team2Score === 7)
-    return [{ team1Score, team2Score, winner, tiebreak }]
+    const superTiebreak = index === 2 && Math.max(team1Score, team2Score) >= 10
+    const tiebreak = superTiebreak || (team1Score === 7 && team2Score === 6) || (team1Score === 6 && team2Score === 7)
+    return [{ team1Score, team2Score, winner, tiebreak, superTiebreak }]
   })
 }
 
@@ -141,7 +142,7 @@ export function buildMatchDetail(row: MatchDetailRow, profiles: MatchDetailProfi
 
   const sets = parseSets(row.result_sets)
   const setsFromScores = { team1: sets.filter((set) => set.winner === 1).length, team2: sets.filter((set) => set.winner === 2).length }
-  const gamesFromScores = { team1: sets.reduce((sum, set) => sum + set.team1Score, 0), team2: sets.reduce((sum, set) => sum + set.team2Score, 0) }
+  const gamesFromScores = { team1: sets.reduce((sum, set) => sum + (set.superTiebreak ? 0 : set.team1Score), 0), team2: sets.reduce((sum, set) => sum + (set.superTiebreak ? 0 : set.team2Score), 0) }
   const storedSets = { team1: toNumber(row.player1_sets_won), team2: toNumber(row.player2_sets_won) }
   const storedGames = { team1: toNumber(row.player1_games_won), team2: toNumber(row.player2_games_won) }
   const team1SetsWon = sets.length ? setsFromScores.team1 : storedSets.team1 ?? 0
