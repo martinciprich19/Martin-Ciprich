@@ -491,6 +491,32 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
     void audioRef.current?.speak(currentLanguage === 'sk' ? slovak : english, currentLanguage)
   }, [])
 
+  const announcePoint = useCallback((slovak: string, english: string) => {
+    if (mutedRef.current) return
+    const currentLanguage = languageRef.current === 'sk' ? 'sk' : 'en'
+    const text = currentLanguage === 'sk' ? slovak : english
+    if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
+      try {
+        audioRef.current?.stop()
+        const utterance = new SpeechSynthesisUtterance(text)
+        utterance.onerror = (event) => {
+          if (event.error === 'canceled' || event.error === 'interrupted') return
+          console.error('Okamžité hlasové hlásenie bodu zlyhalo:', event.error)
+          setSpeechStatus('failed')
+          setSpeechFailure('playback')
+        }
+        if (speakMatchAnnouncement(window.speechSynthesis, utterance, currentLanguage)) {
+          setSpeechStatus('ready')
+          setSpeechFailure(null)
+          return
+        }
+      } catch (speechError) {
+        console.error('Okamžité hlasové hlásenie bodu nie je dostupné:', speechError)
+      }
+    }
+    announce(slovak, english)
+  }, [announce])
+
   const celebrateWinner = useCallback((announcement: { sk: string; en: string }) => {
     const currentLanguage = languageRef.current === 'sk' ? 'sk' : 'en'
     void audioRef.current?.celebrate(announcement[currentLanguage], currentLanguage)
@@ -876,8 +902,8 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
     } : winnerAnnouncement
     persist(patch, completionAnnouncement ?? undefined)
     setPointFlash(team)
-    if (!winnerAnnouncement && pointAnnouncement) announce(pointAnnouncement.sk, pointAnnouncement.en)
-  }, [persist, announce, viewerMode])
+    if (!winnerAnnouncement && pointAnnouncement) announcePoint(pointAnnouncement.sk, pointAnnouncement.en)
+  }, [persist, announcePoint, viewerMode])
 
   const addTeamAPoint = useCallback(() => awardPoint('TEAM_A'), [awardPoint])
   const addTeamBPoint = useCallback(() => awardPoint('TEAM_B'), [awardPoint])

@@ -14,6 +14,10 @@ Dutch interface selection uses English announcements and displays an explicit
 fallback notice. It never submits the unsupported `nl` language to the audio API.
 Requests without a language retain the Slovak voice for older clients. Unsupported
 language values are rejected. The audio cache is separated by voice and text.
+For an ordinary point on the scoring device, an available matching device voice is
+used immediately instead of waiting for server-generated audio. If that voice is
+unavailable, the existing ElevenLabs path is used. Winning-point announcements
+continue through the existing fanfare and ElevenLabs flow.
 The browser receives MP3 audio, not the provider API key.
 Text is trimmed before allowlist validation, cache lookup and synthesis;
 unrecognized invisible characters are rejected rather than sent to ElevenLabs.
