@@ -231,6 +231,30 @@ main:has(.live-court) > section { padding: 0; }
 .live-court .court-controls [role="group"] button { width: 44px; padding: 5px; }
 .live-court .court-status { margin: 0; font-size: 10px; line-height: 1.2; }
 .live-court .court-error { position: absolute; top: 40px; left: 8px; right: 8px; z-index: 1; margin: 0 auto; max-height: 30dvh; overflow: auto; background: #401c21; }
+.live-court .court-live-statistics {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: var(--app-ink);
+}
+.court-live-statistics-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  border-bottom: 1px solid color-mix(in srgb, var(--app-fg) 10%, transparent);
+  background: var(--app-ink);
+}
+.court-live-statistics-header h2 { margin: 0; font-size: 18px; }
+.court-live-statistics-header button { min-height: 44px; padding: 8px 14px; border: 1px solid color-mix(in srgb, var(--app-fg) 20%, transparent); border-radius: 10px; font-size: 14px; font-weight: 700; }
+.court-live-statistics-content { max-width: 1040px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 
 @media (max-width: 600px) {
   .live-court .court-summary > div { flex-direction: column; gap: 0; }

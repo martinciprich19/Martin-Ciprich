@@ -1,5 +1,10 @@
 // Explicit Dutch vocabulary shared by t() and the legacy Slovak DOM bridge.
 export const dutchVocabulary: Record<string, string> = {
+  'Back to match': 'Terug naar de wedstrijd',
+  'My matches': 'Mijn wedstrijden',
+  'Sign in to see your matches.': 'Log in om je wedstrijden te bekijken.',
+  'Could not load your matches. Try refreshing.': 'Je wedstrijden konden niet worden geladen. Probeer opnieuw te vernieuwen.',
+  'You have no live or paused matches.': 'Je hebt geen live of onderbroken wedstrijden.',
   'Report an app bug': 'Een appfout melden',
   'Bug title': 'Titel van de fout',
   'Bug description': 'Beschrijving van de fout',

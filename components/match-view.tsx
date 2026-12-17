@@ -331,6 +331,8 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [showLiveStatistics, setShowLiveStatistics] = useState(false)
+  const statisticsButtonRef = useRef<HTMLButtonElement>(null)
+  const statisticsPanelRef = useRef<HTMLElement>(null)
   const [team1WinProbability, setTeam1WinProbability] = useState<number | null>(null)
   const [winProbabilityError, setWinProbabilityError] = useState(false)
   const [pointFlash, setPointFlash] = useState<Team | null>(null)
@@ -353,6 +355,12 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve())
   const writeRevisionRef = useRef(0)
   const writeInFlightRef = useRef(false)
+
+  useEffect(() => {
+    if (!showLiveStatistics || viewerMode) return
+    statisticsPanelRef.current?.focus({ preventScroll: true })
+    return () => statisticsButtonRef.current?.focus({ preventScroll: true })
+  }, [showLiveStatistics, viewerMode])
 
   useEffect(() => {
     if (!pointFlash) return
@@ -1326,6 +1334,7 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
 
       <div className="mt-5 text-center">
         <button
+          ref={statisticsButtonRef}
           type="button"
           aria-expanded={showLiveStatistics}
           aria-controls="live-match-statistics"
@@ -1337,10 +1346,16 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
         </button>
       </div>
       {showLiveStatistics ? (
-        <section id="live-match-statistics" className="mt-5 rounded-2xl border border-app-line/10 bg-app-court/90 p-4 sm:p-6" aria-label={t('Štatistiky zápasu', 'Match statistics')}>
-          {!match.statistics_complete ? <p className="court-stat-warning mb-4 text-center text-xs text-app-amber-200">{t('Staršie body a sety neboli zaznamenávané. Štatistiky sú iba od zapnutia sledovania.', 'Earlier points and sets were not recorded. Statistics cover only the tracked period.')}</p> : null}
-          {winProbabilityNotice}
-          <MatchStatistics match={match} showAvatars={leagueMatch} avatars={avatars} showRules={leagueMatch} team1WinProbability={team1WinProbability} />
+        <section ref={statisticsPanelRef} id="live-match-statistics" className="court-live-statistics" aria-label={t('Štatistiky zápasu', 'Match statistics')} tabIndex={0}>
+          <div className="court-live-statistics-header">
+            <h2>{t('Štatistiky zápasu', 'Match statistics')}</h2>
+            <button type="button" onClick={() => setShowLiveStatistics(false)}>{t('Späť na zápas', 'Back to match')}</button>
+          </div>
+          <div className="court-live-statistics-content">
+            {!match.statistics_complete ? <p className="court-stat-warning mb-4 text-center text-xs text-app-amber-200">{t('Staršie body a sety neboli zaznamenávané. Štatistiky sú iba od zapnutia sledovania.', 'Earlier points and sets were not recorded. Statistics cover only the tracked period.')}</p> : null}
+            {winProbabilityNotice}
+            <MatchStatistics match={match} showAvatars={leagueMatch} avatars={avatars} showRules={leagueMatch} team1WinProbability={team1WinProbability} />
+          </div>
         </section>
       ) : null}
 

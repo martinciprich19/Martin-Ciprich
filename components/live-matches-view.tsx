@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import { ArrowLeft, ArrowRight, MapPin, Radio, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MapPin, Radio, RefreshCw, UserRound } from 'lucide-react'
 import { useLanguage } from '@/components/language-provider'
 import { useLeague } from '@/components/league-provider'
 import { uiTranslations } from '@/lib/i18n/ui-translations'
@@ -12,6 +12,7 @@ import { fetchArenas } from '@/lib/arenas'
 import { arenasForRegion, matchInRegion } from '@/lib/live-match-filters'
 import { matchHasPlayerName } from '@/lib/match-players'
 import { subdivisionCode, type CountryCode } from '@/lib/countries'
+import { myLiveMatchIds, type LiveMatchChallengeRoster, type LiveMatchRoster } from '@/lib/my-live-matches'
 
 type LiveMatch = {
   country_code: CountryCode
@@ -37,6 +38,34 @@ type LiveMatch = {
 const ALL_REGIONS = 'all-regions'
 const ALL_ARENAS = 'all-arenas'
 
+async function fetchMyLiveMatchIds(email: string, matchIds: string[]): Promise<string[]> {
+  const supabase = createClient()
+  const { data: profile, error: profileError } = await supabase.from('proffiles')
+    .select('id').eq('email', email).maybeSingle()
+  if (profileError) throw profileError
+  if (!profile) throw new Error('Profil prihláseného hráča sa nenašiel.')
+
+  const rosters: LiveMatchRoster[] = []
+  for (let offset = 0; offset < matchIds.length; offset += 100) {
+    const { data, error } = await supabase.from('live_matches')
+      .select('id, challenge_id, team_a_player1_id, team_a_player2_id, team_b_player1_id, team_b_player2_id')
+      .in('id', matchIds.slice(offset, offset + 100))
+    if (error) throw error
+    rosters.push(...(data ?? []))
+  }
+
+  const challengeIds = [...new Set(rosters.flatMap((match) => match.challenge_id ? [match.challenge_id] : []))]
+  const challenges: LiveMatchChallengeRoster[] = []
+  for (let offset = 0; offset < challengeIds.length; offset += 100) {
+    const { data, error } = await supabase.from('challenges')
+      .select('id, challenger_1_id, challenger_2_id, challenged_1_id, challenged_2_id')
+      .in('id', challengeIds.slice(offset, offset + 100))
+    if (error) throw error
+    challenges.push(...(data ?? []))
+  }
+  return myLiveMatchIds(profile.id, rosters, challenges)
+}
+
 export function LiveMatchesView() {
   const { country, isLoading } = useLeague()
   return isLoading ? null : <CountryLiveMatchesView key={country} />
@@ -52,10 +81,30 @@ function CountryLiveMatchesView() {
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [loadError, setLoadError] = useState(false)
+  const [showMyMatches, setShowMyMatches] = useState(false)
+  const [authUser, setAuthUser] = useState<{ id: string; email: string } | null | undefined>(undefined)
   const { data: allArenas = [], error: arenasError, isLoading: arenasLoading, mutate: reloadArenas } = useSWR(
     ['arenas', country],
     () => fetchArenas(country),
   )
+  const matchIds = useMemo(() => matches.map((match) => match.id).sort(), [matches])
+  const { data: personalMatchIds, error: personalError, isLoading: personalLoading, mutate: reloadPersonalMatches } = useSWR(
+    showMyMatches && authUser ? ['my-live-matches', authUser.id, authUser.email, matchIds] : null,
+    ([, , email, ids]) => fetchMyLiveMatchIds(email, ids),
+    { refreshInterval: 15_000 },
+  )
+
+  useEffect(() => {
+    const { data: { subscription } } = createClient().auth.onAuthStateChange((_event, session) => {
+      const user = session?.user
+      setAuthUser(user?.email && user.email_confirmed_at ? { id: user.id, email: user.email } : null)
+    })
+    return () => subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('mine') === '1') setShowMyMatches(true)
+  }, [])
 
   const loadMatches = useCallback(async (background = false, isActive: () => boolean = () => true) => {
     if (background) setIsRefreshing(true)
@@ -92,9 +141,11 @@ function CountryLiveMatchesView() {
   const region = selectedRegion === ALL_REGIONS ? null : selectedRegion
   const subdivision = region === null ? null : subdivisionCode(country, region)
   const arenas = useMemo(() => arenasForRegion(allArenas, region, subdivision), [allArenas, region, subdivision])
+  const personalMatches = useMemo(() => new Set(personalMatchIds ?? []), [personalMatchIds])
   const visibleMatches = matches.filter((match) =>
     matchInRegion(match, allArenas, region, subdivision) &&
     (selectedArena === ALL_ARENAS || String(match.arena_id) === selectedArena) &&
+    (!showMyMatches || personalMatches.has(match.id)) &&
     matchHasPlayerName(match, playerSearch))
 
   return (
@@ -107,6 +158,17 @@ function CountryLiveMatchesView() {
         <h1 className="mt-2 text-3xl font-black">{t('Prebiehajúce zápasy', 'Live matches')}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-app-fg/50">{t('Sleduj hrané aj prerušené zápasy v aplikácii RIVA Padel a filtruj ich podľa kraja alebo arény.', 'Follow live and paused matches in RIVA Padel and filter by region or arena.')}</p>
       </header>
+
+      <button type="button" aria-pressed={showMyMatches} onClick={() => {
+        setShowMyMatches((current) => !current)
+        if (!showMyMatches) {
+          setSelectedRegion(ALL_REGIONS)
+          setSelectedArena(ALL_ARENAS)
+          setPlayerSearch('')
+        }
+      }} className={`mt-6 inline-flex min-h-10 items-center gap-2 rounded-lg border px-4 py-2 text-sm font-bold transition ${showMyMatches ? 'border-app-league bg-app-league/15 text-app-league' : 'border-app-line/15 text-app-fg/70 hover:border-app-league/50 hover:text-app-fg'}`}>
+        <UserRound size={16} aria-hidden="true" />{t('Moje zápasy', 'My matches')}
+      </button>
 
       <div className="mt-7 grid gap-3 sm:grid-cols-2">
         <label>
@@ -133,20 +195,27 @@ function CountryLiveMatchesView() {
       {arenasError ? <p role="alert" className="mt-3 text-sm text-app-red-300">{t('Arény sa nepodarilo načítať. Skús obnoviť stránku.', 'Could not load arenas. Try refreshing the page.')}</p> : null}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs text-app-fg/45">
-        <p>{t('Počet zápasov', 'Matches')}: <strong className="text-app-fg">{visibleMatches.length}</strong></p>
-        <button type="button" onClick={() => { void loadMatches(true); void reloadArenas().catch((error: unknown) => console.error('Obnovenie arén zlyhalo:', error)) }} disabled={isRefreshing} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-app-line/10 px-3 py-2 font-semibold text-app-fg/70 transition hover:border-app-line/30 disabled:opacity-50">
+        <p>{t('Počet zápasov', 'Matches')}: <strong className="text-app-fg">{showMyMatches && (!authUser || personalLoading || personalError) ? '–' : visibleMatches.length}</strong></p>
+        <button type="button" onClick={() => { void loadMatches(true); void reloadArenas().catch((error: unknown) => console.error('Obnovenie arén zlyhalo:', error)); if (showMyMatches && authUser) void reloadPersonalMatches().catch((error: unknown) => console.error('Obnovenie vlastných zápasov zlyhalo:', error)) }} disabled={isRefreshing} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-app-line/10 px-3 py-2 font-semibold text-app-fg/70 transition hover:border-app-line/30 disabled:opacity-50">
           <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} aria-hidden="true" />{t('Obnoviť', 'Refresh')}
         </button>
       </div>
 
       {loadError ? (
         <p role="alert" className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-6 text-center text-sm text-app-red-200">{t('Prebiehajúce zápasy sa nepodarilo načítať. Skontroluj nasadenie SQL migrácií 067–069.', 'Could not load live matches. Check that SQL migrations 067–069 have been applied.')}</p>
-      ) : isLoading ? (
+      ) : showMyMatches && authUser === null ? (
+        <div className="mt-6 rounded-2xl border border-app-line/10 bg-app-panel p-8 text-center">
+          <p className="text-sm text-app-fg/70">{t('Pre zobrazenie svojich zápasov sa prihlás.', 'Sign in to see your matches.')}</p>
+          <Link href="/auth/login?next=%2Flive-matches%3Fmine%3D1" className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-app-league px-4 py-2 text-sm font-bold text-app-ink">{t('Prihlásiť sa', 'Log in')}</Link>
+        </div>
+      ) : showMyMatches && personalError ? (
+        <p role="alert" className="mt-6 rounded-2xl border border-red-400/30 bg-red-500/10 p-6 text-center text-sm text-app-red-200">{t('Tvoje zápasy sa nepodarilo načítať. Skús ich obnoviť.', 'Could not load your matches. Try refreshing.')}</p>
+      ) : isLoading || (showMyMatches && (authUser === undefined || personalLoading)) ? (
         <p role="status" className="mt-6 rounded-2xl border border-app-line/10 bg-app-panel p-8 text-center text-sm text-app-fg/50">{t('Načítavam zápasy…', 'Loading matches…')}</p>
       ) : visibleMatches.length === 0 ? (
         <div className="mt-6 flex min-h-64 flex-col items-center justify-center rounded-2xl border border-app-line/10 bg-app-panel p-6 text-center">
           <Radio size={34} className="text-app-highlight" aria-hidden="true" />
-          <h2 className="mt-4 text-xl font-black">{matches.length === 0 ? t('Momentálne nie sú žiadne hrané ani prerušené zápasy.', 'There are no live or paused matches right now.') : t('Pre tento filter sa nenašli zápasy.', 'No matches found for these filters.')}</h2>
+          <h2 className="mt-4 text-xl font-black">{showMyMatches && selectedRegion === ALL_REGIONS && selectedArena === ALL_ARENAS && !playerSearch.trim() ? t('Nemáš žiadne hrané ani prerušené zápasy.', 'You have no live or paused matches.') : matches.length === 0 ? t('Momentálne nie sú žiadne hrané ani prerušené zápasy.', 'There are no live or paused matches right now.') : t('Pre tento filter sa nenašli zápasy.', 'No matches found for these filters.')}</h2>
           <p className="mt-2 max-w-lg text-sm leading-6 text-app-fg/45">{t('Zobrazujú sa spustené zápasy vrátane prerušených. Ukončené zápasy sa nezobrazujú.', 'Started matches, including paused matches, are shown. Finished matches are not shown.')}</p>
         </div>
       ) : (

@@ -2,6 +2,10 @@
 
 The `/live-matches` page lists active and paused matches in the RIVA Padel app. It refreshes every 15 seconds and can filter the list by region, arena and player name. Player search matches part of any of the four names as the user types, ignoring case and diacritics; it combines with the region and arena filters. Paused matches display an amber "Prerušený zápas" badge instead of the green live badge. Selecting a match opens a read-only spectator view with the players, live score, and match statistics. Score controls remain available only through the regular scoring view.
 
+The "Moje zápasy" toggle shows the signed-in player's registered live and paused matches in the selected browsing league, identified by player ID in QR matches or challenge rosters. Activating it clears the other filters, which can then be applied again. Anonymous quick games cannot be associated with an account by name. Guests are prompted to sign in, and match cards remain read-only.
+
+On the scoring screen, live statistics open in a scrollable full-screen panel; its back button returns to the unchanged scoreboard.
+
 Apply the entire `scripts/074_public_paused_matches.sql` after migrations through
 073, then deploy the updated UI. It replaces the existing country-aware RPC,
 adds only `paused_at` to its public return shape and includes paused matches.
