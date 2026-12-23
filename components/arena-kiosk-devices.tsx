@@ -8,7 +8,12 @@ import { DeviceTelemetryStatus } from '@/components/device-telemetry-status'
 type Device = { id: string; name: string; court_id: number | string | null; device_role: string; created_at: string; revoked_at: string | null }
 type Court = { id: number | string; name: string; is_active: boolean }
 
-export function ArenaKioskDevices({ arenaId, courts }: { arenaId: string; courts: Court[] }) {
+export function ArenaKioskDevices({ arenaId, courts, onCreateCourt, courtSaving }: {
+  arenaId: string
+  courts: Court[]
+  onCreateCourt: (name: string) => Promise<Court>
+  courtSaving: boolean
+}) {
   const [devices, setDevices] = useState<Device[]>([])
   const [name, setName] = useState('')
   const [courtId, setCourtId] = useState('')
@@ -17,6 +22,8 @@ export function ArenaKioskDevices({ arenaId, courts }: { arenaId: string; courts
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [newCourtName, setNewCourtName] = useState('')
+  const [showNewCourt, setShowNewCourt] = useState(false)
   const load = useCallback(async () => {
     try {
       const { data, error } = await createClient().from('arena_kiosk_devices')
@@ -30,6 +37,23 @@ export function ArenaKioskDevices({ arenaId, courts }: { arenaId: string; courts
     }
   }, [arenaId])
   useEffect(() => { void load() }, [load])
+
+  async function addCourt(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (courtSaving || !newCourtName.trim()) return
+    setError('')
+    setNotice('')
+    try {
+      const court = await onCreateCourt(newCourtName)
+      setCourtId(String(court.id))
+      setNewCourtName('')
+      setShowNewCourt(false)
+      setNotice('Kurt bol pridaný a vybraný. Dokonči priradenie zariadenia.')
+    } catch (failure) {
+      console.error('Pridanie kurtu pri párovaní zlyhalo:', failure)
+      setError(getErrorMessage(failure, 'Kurt sa nepodarilo pridať.'))
+    }
+  }
 
   async function authorize(event: React.FormEvent) {
     event.preventDefault()
@@ -85,6 +109,14 @@ export function ArenaKioskDevices({ arenaId, courts }: { arenaId: string; courts
       <input id="kiosk-device-name" value={name} onChange={event => setName(event.target.value)} maxLength={80} required placeholder="Napríklad Tablet – Kurt 1" className="min-h-12 flex-1 rounded-xl border border-app-line/15 bg-app-ink px-4" />
       <button disabled={busy || !name.trim() || !courtId || code.length !== 8} className="min-h-12 rounded-xl bg-app-highlight px-5 font-bold text-app-ink disabled:opacity-40">Priradiť zariadenie</button>
     </form>
+    {!showNewCourt ? <button type="button" onClick={() => setShowNewCourt(true)} className="mt-3 rounded-lg border border-app-line/20 px-3 py-2 text-sm font-bold">Pridať nový kurt</button> : (
+      <form onSubmit={addCourt} className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <label className="sr-only" htmlFor="pairing-new-court">Názov nového kurtu</label>
+        <input id="pairing-new-court" required maxLength={80} value={newCourtName} onChange={event => setNewCourtName(event.target.value)} placeholder="Názov nového kurtu" className="min-h-11 flex-1 rounded-xl border border-app-line/15 bg-app-ink px-4" />
+        <button type="submit" disabled={courtSaving || !newCourtName.trim()} className="min-h-11 rounded-xl bg-app-highlight px-4 font-bold text-app-ink disabled:opacity-40">{courtSaving ? 'Pridávam…' : 'Pridať a vybrať kurt'}</button>
+        <button type="button" disabled={courtSaving} onClick={() => setShowNewCourt(false)} className="min-h-11 rounded-xl border border-app-line/20 px-4 text-sm">Zrušiť</button>
+      </form>
+    )}
     <p className="mt-3 text-xs text-app-fg/45">Admin zostáva prihlásený iba tu. Kód je jednorazový; každý kurt má jeden tablet a jeden monitor. Vymazanie údajov cieľovej aplikácie alebo prehliadača odstráni lokálne oprávnenie.</p>
     {error ? <p role="alert" className="mt-4 text-sm text-app-red-200">{error}</p> : null}
     {notice ? <p role="status" className="mt-4 text-sm text-emerald-300">{notice}</p> : null}

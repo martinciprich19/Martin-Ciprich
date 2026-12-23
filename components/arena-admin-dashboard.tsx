@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Building2, ExternalLink, LoaderCircle, Plus, RefreshCw } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { ArenaSponsorAdsManager } from '@/components/arena-sponsor-ads-manager'
@@ -33,8 +33,13 @@ export function ArenaAdminDashboard({ arenas }: { arenas: ManagedArena[] }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const selectedArena = arenas.find((arena) => arena.id === selectedArenaId) ?? arenas[0]
+  const activeArenaId = useRef(selectedArena.id)
+  activeArenaId.current = selectedArena.id
+  const courtLoadVersion = useRef(0)
+  const creatingCourt = useRef(false)
 
   const loadCourts = useCallback(async () => {
+    const version = ++courtLoadVersion.current
     setLoading(true)
     setError('')
     const { data, error: queryError } = await createClient()
@@ -44,6 +49,7 @@ export function ArenaAdminDashboard({ arenas }: { arenas: ManagedArena[] }) {
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true })
 
+    if (version !== courtLoadVersion.current || activeArenaId.current !== selectedArena.id) return
     if (queryError) {
       console.error('Could not load arena courts:', queryError)
       setError('Kurty sa nepodarilo načítať. Skontroluj, či je spustená migrácia 071.')
@@ -57,27 +63,47 @@ export function ArenaAdminDashboard({ arenas }: { arenas: ManagedArena[] }) {
     void loadCourts()
   }, [loadCourts])
 
+  async function createCourt(rawName: string): Promise<Court> {
+    const name = rawName.trim()
+    if (!name || name.length > 80) throw new Error('Zadaj názov kurtu s najviac 80 znakmi.')
+    if (creatingCourt.current) throw new Error('Pridávanie kurtu už prebieha.')
+    creatingCourt.current = true
+    setSaving(true)
+    try {
+      const { data, error: insertError } = await createClient()
+        .from('arena_courts')
+        .insert({ arena_id: selectedArena.id, name, sort_order: courts.length })
+        .select('id, arena_id, name, sort_order, is_active')
+        .single()
+      if (insertError) {
+        console.error('Could not add arena court:', insertError)
+        throw new Error(insertError.code === '23505' ? 'Kurt s týmto názvom už v aréne existuje.' : 'Kurt sa nepodarilo pridať.')
+      }
+      if (!data) throw new Error('Kurt sa nepodarilo načítať po vytvorení. Obnov zoznam kurtov.')
+      if (activeArenaId.current === selectedArena.id) {
+        courtLoadVersion.current++
+        setCourts(previous => [...previous.filter(court => String(court.id) !== String(data.id)), data])
+        setLoading(false)
+      }
+      return data
+    } finally {
+      creatingCourt.current = false
+      setSaving(false)
+    }
+  }
+
   async function addCourt(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const name = courtName.trim()
-    if (!name || saving) return
-
-    setSaving(true)
+    if (!courtName.trim() || saving) return
     setError('')
     setNotice('')
-    const { error: insertError } = await createClient()
-      .from('arena_courts')
-      .insert({ arena_id: selectedArena.id, name, sort_order: courts.length })
-
-    if (insertError) {
-      console.error('Could not add arena court:', insertError)
-      setError(insertError.code === '23505' ? 'Kurt s týmto názvom už v aréne existuje.' : 'Kurt sa nepodarilo pridať.')
-    } else {
+    try {
+      await createCourt(courtName)
       setCourtName('')
       setNotice('Kurt bol pridaný.')
-      await loadCourts()
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Kurt sa nepodarilo pridať.')
     }
-    setSaving(false)
   }
 
   async function toggleCourt(court: Court) {
@@ -188,7 +214,7 @@ export function ArenaAdminDashboard({ arenas }: { arenas: ManagedArena[] }) {
 
         <ClickerRentals key={`rentals-${selectedArena.id}`} arenaId={selectedArena.id} courts={loading ? [] : courts.filter(court => String(court.arena_id) === selectedArena.id)} />
         <ArenaSettlements key={`settlements-${selectedArena.id}`} arenaId={selectedArena.id} />
-        <ArenaKioskDevices key={selectedArena.id} arenaId={selectedArena.id} courts={courts} />
+        <ArenaKioskDevices key={selectedArena.id} arenaId={selectedArena.id} courts={courts.filter(court => String(court.arena_id) === selectedArena.id)} onCreateCourt={createCourt} courtSaving={saving} />
         <ArenaSponsorAdsManager arenaId={selectedArena.id} />
 
         <p className="mt-5 text-xs leading-5 text-app-fg/40">
