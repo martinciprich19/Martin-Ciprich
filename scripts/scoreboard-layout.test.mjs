@@ -17,10 +17,14 @@ test('TV scoreboard fits the viewport with large scores in every display state',
     t.skip('Set SCOREBOARD_TEST_BROWSER to a Chromium browser executable.')
     return
   }
-  const chunks = new URL('../.next/static/chunks/', import.meta.url)
-  assert.ok(existsSync(chunks), 'Run npm run build before this browser layout test.')
-  const css = readdirSync(chunks).filter(name => name.endsWith('.css'))
-    .map(name => readFileSync(new URL(name, chunks), 'utf8')).join('\n')
+  const staticDir = new URL('../.next/static/', import.meta.url)
+  assert.ok(existsSync(staticDir), 'Run npm run build before this browser layout test.')
+  const css = ['chunks/', 'css/'].flatMap(dir => {
+    const root = new URL(dir, staticDir)
+    return existsSync(root) ? readdirSync(root).filter(name => name.endsWith('.css'))
+      .map(name => readFileSync(new URL(name, root), 'utf8')) : []
+  }).join('\n')
+  assert.ok(css, 'The build did not produce any CSS.')
   await loadBindings()
   const { code } = await transform(readFileSync(new URL('../components/scoreboard-view.tsx', import.meta.url), 'utf8'), {
     filename: 'scoreboard-view.tsx',
@@ -48,6 +52,7 @@ test('TV scoreboard fits the viewport with large scores in every display state',
       if (name === '@/components/page-reload-button') return {
         PageReloadButton: () => React.createElement('button', { style: { width: 44, height: 44 }, 'aria-label': 'Reload' }, '↻'),
       }
+      if (name === '@/lib/scoreboard-refresh-queue') return { createScoreboardRefreshQueue: () => ({ request() {}, stop() {} }) }
       if (name === '@/lib/supabase/client') return { createClient: () => ({
         storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="4000" height="3000"/%3E' } }) }) },
       }) }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { LoaderCircle, Radio, WifiOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { PageReloadButton } from '@/components/page-reload-button'
+import { createScoreboardRefreshQueue } from '@/lib/scoreboard-refresh-queue'
 
 type CourtScore = {
   court_id: number | string
@@ -81,10 +82,12 @@ export function ScoreboardView({ courtId }: { courtId: string }) {
   useEffect(() => {
     let active = true
     const isActive = () => active
-    void refresh(isActive)
-    const timer = window.setInterval(() => void refresh(isActive), 2500)
+    const queue = createScoreboardRefreshQueue(() => refresh(isActive))
+    queue.request()
+    const timer = window.setInterval(() => queue.request(), 500)
     return () => {
       active = false
+      queue.stop()
       window.clearInterval(timer)
     }
   }, [refresh])

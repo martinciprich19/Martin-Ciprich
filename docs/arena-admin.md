@@ -13,7 +13,7 @@ Migrácia `072_court_scoreboards.sql` pridáva oddelené adresy pre kiosk a moni
 - Kiosk pre hráčov: `/kiosk?courtId=<ID_KURTU>`
 - Monitor skóre: `/scoreboard/<ID_KURTU>`
 
-Kiosk priradí spustený zápas ku kurtu. Monitor je iba na čítanie a obnovuje skóre každých 2,5 sekundy. V paneli `/arena-admin` sa pri každom kurte zobrazia priame odkazy na obe obrazovky. Otvor kiosk odkaz na tablete kurtu a monitor odkaz na displeji; monitor môžeš prepnúť do režimu celej obrazovky.
+Kiosk priradí spustený zápas ku kurtu. Monitor je iba na čítanie a žiada obnovenie skóre každých 0,5 sekundy, bez súbežných požiadaviek. V porovnaní s 2,5 sekundami to môže vytvoriť až päťnásobnú záťaž čítania; skutočná latencia zahŕňa zápis skóre a sieť, takže zobrazenie do jednej sekundy nie je zaručené. V paneli `/arena-admin` sa pri každom kurte zobrazia priame odkazy na obe obrazovky. Otvor kiosk odkaz na tablete kurtu a monitor odkaz na displeji; monitor môžeš prepnúť do režimu celej obrazovky.
 
 Migrácia `073_arena_sponsor_ads.sql` pridáva správu sponzorských obrázkov a log do panelu `/arena-admin`. Správca môže nahrať PNG, JPG alebo WebP do 5 MB, nastaviť názov sponzora, čas zobrazenia 5–60 sekúnd, reklamu pozastaviť alebo odstrániť. Predvolený interval je 10 sekúnd. Obrázky sa rotujú na monitoroch arény iba vtedy, keď na danom kurte nie je živý zápas; obrazovka s výsledkom zápasu má vždy prednosť.
 
