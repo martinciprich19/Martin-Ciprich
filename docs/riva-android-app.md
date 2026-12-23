@@ -7,7 +7,7 @@ web pages and backend; nothing is copied into a separate database.
 
 ## Isolation and installation
 
-- App name: **RIVA Padel Test**, version 1.17.
+- App name: **RIVA Padel Test**, version 1.19.
 - Package: `sk.rivapadel.apptest`, distinct from the Chrome-installed PWA,
   standalone kiosk and Fully helper. It installs alongside them.
 - Cookies, login state and storage are private to this app. Log in separately.
@@ -41,11 +41,13 @@ The APK is locally debug-signed for private testing, not a Play Store release.
 The build and APK are ignored by Git. No credentials are embedded.
 Return to the previous app at any time; uninstall only **RIVA Padel Test** if desired.
 
-Version 1.17 sends a scoring action only when the clicker is released: a press
-under two seconds adds a point, while holding at least two seconds removes that
-team's last point without first adding one. This requires the corresponding web
+Version 1.19 sends a scoring action only when the clicker is released: a press
+under 1.2 seconds adds a point, while holding at least 1.2 seconds removes that
+team's last point without first adding one. Version 1.18 uses 1.5 seconds and
+version 1.17 uses two seconds. This requires the corresponding web
 update on the deployed site; older web versions will not recognize these inputs.
-Deploy and verify the web update before installing the APK. Older APK versions
+The 1.19 web update shows the 1.2-second instruction; an older web may still show
+two seconds. Deploy and verify the web update before installing the APK. Older APK versions
 continue using double-click on the updated web. Test both physical clickers in a
 practice match: some devices may not report a sustained press and release.
 Cancellation, focus loss or disconnection discards an unfinished press.

@@ -87,9 +87,10 @@ keydown events use the same scoring actions and voice announcements as the UI:
 - Team 2: `VolumeDown`, `AudioVolumeDown`, `MediaPlayPause`, `Enter`, or `L`.
 - `Z` undoes a change; `M` resets the current game/tiebreak.
 
-For Android RIVA Padel Test 1.17 and a compatible deployed web update, releasing
-a clicker before two seconds adds a point; releasing after at least two seconds
-removes the team's last point without adding one first. The physical clicker
+For Android RIVA Padel Test 1.19, releasing a clicker before 1.2 seconds adds a
+point; releasing after at least 1.2 seconds removes the team's last point without
+adding one first. Version 1.18 uses 1.5 seconds and 1.17 uses two seconds. All
+require a compatible deployed web update. The physical clicker
 must report its actual press and release; verify both devices in a practice
 match. An interrupted or cancelled press is discarded.
 

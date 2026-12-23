@@ -49,8 +49,9 @@ test('native window, system bars and WebView use the RIVA dark background', () =
   const source = readFileSync(path.join(native, 'MainActivity.java'), 'utf8')
   assert.match(manifest, /android:theme="@style\/RivaTheme"/)
   const gradle = readFileSync(path.resolve('android', 'riva-app', 'app', 'build.gradle'), 'utf8')
-  assert.match(gradle, /versionCode 18/)
-  assert.match(gradle, /versionName '1\.17'/)
+  assert.match(gradle, /versionCode 20/)
+  assert.match(gradle, /versionName '1\.19'/)
+  assert.match(source, /RivaClickerHold\/1 RivaClickerHold1200\/1/)
   assert.match(theme, /parent="android:style\/Theme.Material.NoActionBar"/)
   assert.match(theme, /name="riva_background">#061016</)
   for (const item of ['windowBackground', 'colorBackground', 'statusBarColor', 'navigationBarColor']) {
@@ -108,11 +109,11 @@ test('real native clicker session and navigation policy preserve team identity a
           hold.start(1,24,0,100);
           hold.start(2,24,1,100);
           check("F15".equals(hold.release(1,24,0,250,false)),"150ms short press adds A");
-          check("F18".equals(hold.release(2,24,1,2100,false)),"2000ms hold undoes B");
+          check("F18".equals(hold.release(2,24,1,1300,false)),"1200ms hold undoes B");
           hold.start(1,24,0,3000);
-          check("F15".equals(hold.release(1,24,0,4999,false)),"1999ms is short");
+          check("F15".equals(hold.release(1,24,0,4199,false)),"1199ms is short");
           hold.start(1,24,0,5000);
-          check("F17".equals(hold.release(1,24,0,7000,false)),"2000ms hold undoes A");
+          check("F17".equals(hold.release(1,24,0,6200,false)),"1200ms hold undoes A");
           hold.start(2,24,1,8000);
           check("F16".equals(hold.release(2,24,1,8150,false)),"short press adds B");
           hold.start(1,24,0,9000);

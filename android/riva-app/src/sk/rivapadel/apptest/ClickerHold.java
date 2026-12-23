@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 final class ClickerHold {
-    static final long UNDO_AFTER_MS = 2000;
+    static final long UNDO_AFTER_MS = 1200;
     private static final class Press {
         final int key;
         final int team;
