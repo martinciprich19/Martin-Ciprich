@@ -315,10 +315,12 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
   const [muted, setMuted] = useState(false)
   const [helperMode, setHelperMode] = useState(false)
   const [androidHelper, setAndroidHelper] = useState(false)
+  const [androidHoldClicker, setAndroidHoldClicker] = useState(false)
   const activeHelperMode = helperMode
   useEffect(() => {
     const isAndroidHelper = navigator.userAgent.includes('RivaAndroidKiosk/1')
     setAndroidHelper(isAndroidHelper)
+    setAndroidHoldClicker(isAndroidHelper && navigator.userAgent.includes('RivaClickerHold/1'))
     if (isAndroidHelper) setHelperMode(true)
   }, [])
   const mutedRef = useRef(false)
@@ -1383,7 +1385,9 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
         : activeHelperMode
         ? t('Pomocník: F13 = Tím 1 · F14 = Tím 2. Pôvodné mediálne klávesy sú ignorované. Po obnovení stránky zapni tento režim znova.', 'Helper: F13 = Team 1 · F14 = Team 2. Original media keys are ignored. Re-enable this mode after reloading.')
         : t('Bluetooth kliker: VolumeUp / medzerník = Tím 1 · VolumeDown / PlayPause / Enter = Tím 2.', 'Bluetooth clicker: VolumeUp / Space = Team 1 · VolumeDown / PlayPause / Enter = Team 2.')}</p>
-      <p className="mt-2 text-center text-xs text-app-fg/55">{t('Kliker: 1 stlačenie = pridať bod (po 350 ms) · 2 rýchle stlačenia toho istého klikra = odobrať posledný bod jeho tímu. Platí aj po bode súpera. A/L pridávajú bod ihneď.', 'Clicker: 1 press = add a point (after 350 ms) · 2 quick presses of the same clicker = remove its team’s last point, even after an opponent’s point. A/L add points immediately.')}</p>
+      <p className="mt-2 text-center text-xs text-app-fg/55">{androidHoldClicker
+        ? t('Android kliker: krátko stlač a uvoľni pre bod; podrž aspoň 2 sekundy a uvoľni pre odobratie posledného bodu svojho tímu. A/L pridávajú bod ihneď.', 'Android clicker: press and release for a point; hold for at least 2 seconds and release to remove your team’s last point. A/L add points immediately.')
+        : t('Kliker: 1 stlačenie = pridať bod (po 300 ms) · 2 rýchle stlačenia toho istého klikra = odobrať posledný bod jeho tímu. Platí aj po bode súpera. A/L pridávajú bod ihneď.', 'Clicker: 1 press = add a point (after 300 ms) · 2 quick presses of the same clicker = remove its team’s last point, even after an opponent’s point. A/L add points immediately.')}</p>
       {activeHelperMode ? <p role="status" className="mt-2 text-center text-xs text-app-fg/75">
         {androidHelper ? t('Vstup Android pomocníka:', 'Android helper input:') : kioskMode ? t('Vstup pomocníka:', 'Helper input:') : t('Vstup Windows pomocníka:', 'Windows helper input:')} {clickerDiagnostic
           ? `${clickerDiagnostic.key} / ${clickerDiagnostic.code || '—'} (#${clickerDiagnostic.count}) — ${{
@@ -1393,8 +1397,8 @@ export function MatchView({ matchId, kioskMode = false, viewerMode = false, cour
             disabled: t('bodovanie nie je pripravené: skontroluj podanie, ukladanie alebo pauzu', 'scoring not ready: check serve selection, saving or pause'),
             repeat: t('držanie tlačidla ignorované', 'held key ignored'),
             debounce: t('príliš rýchly duplicitný signál ignorovaný', 'duplicate signal ignored'),
-            waiting: t('čakám 350 ms na prípadný dvojklik', 'waiting 350 ms for a possible double-click'),
-            undo: t('dvojklik: odobratie bodu tímu; skontroluj skóre a prípadnú chybu', 'double-click: team point removal; check score and any error'),
+            waiting: t('čakám 300 ms na prípadný dvojklik', 'waiting 300 ms for a possible double-click'),
+            undo: t('odobratie bodu tímu; skontroluj skóre a prípadnú chybu', 'team point removal; check score and any error'),
             accepted: t('odoslané do bodovania; skontroluj skóre a prípadnú chybu uloženia', 'passed to scoring; check score and any save error'),
           }[clickerDiagnostic.status]}`
           : t('čakám na signál. Nechaj zápas aktívny a klikni na jeho nadpis.', 'waiting for input. Keep the match active and click its heading.')}

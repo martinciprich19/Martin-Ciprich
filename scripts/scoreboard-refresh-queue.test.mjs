@@ -5,9 +5,9 @@ import { createScoreboardRefreshQueue } from '../lib/scoreboard-refresh-queue.ts
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 
-test('scoreboard refreshes every 500 ms without overlapping or reordering requests', async () => {
+test('scoreboard refreshes every 200 ms without overlapping or reordering requests', async () => {
   const view = await readFile(new URL('../components/scoreboard-view.tsx', import.meta.url), 'utf8')
-  assert.match(view, /setInterval\(\(\) => queue\.request\(\), 500\)/)
+  assert.match(view, /setInterval\(\(\) => queue\.request\(\), 200\)/)
   const calls = []
   const queue = createScoreboardRefreshQueue(() => new Promise(resolve => calls.push(resolve)))
   queue.request()

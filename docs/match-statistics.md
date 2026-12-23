@@ -87,7 +87,14 @@ keydown events use the same scoring actions and voice announcements as the UI:
 - Team 2: `VolumeDown`, `AudioVolumeDown`, `MediaPlayPause`, `Enter`, or `L`.
 - `Z` undoes a change; `M` resets the current game/tiebreak.
 
-Clicker keys (including F13/F14 in Windows helper mode) wait **350 ms** before
+For Android RIVA Padel Test 1.17 and a compatible deployed web update, releasing
+a clicker before two seconds adds a point; releasing after at least two seconds
+removes the team's last point without adding one first. The physical clicker
+must report its actual press and release; verify both devices in a practice
+match. An interrupted or cancelled press is discarded.
+
+Other clicker keys (including F13/F14 in Windows helper mode and older Android
+app versions) wait **300 ms** before
 adding a point. A second press of the **same team's clicker** within that window
 cancels the pending addition and removes that team's last recorded point instead.
 The opponent's later points remain and the scoring engine rebuilds games, sets,
@@ -239,11 +246,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File .\scripts\start-blu
    browser window with only the match tab. Cancel leaves sending disabled.
 5. Return to the helper, check **4. ENABLE sending**, then switch back to the
    match and click its heading. Leave the page foreground; minimize only the helper.
-6. Test each shutter separately with more than 350 ms between presses and wait
+6. Test each shutter separately with more than 300 ms between presses and wait
    for each save. Verify exactly one point for the expected team; a release must
    not add a point. Check that the other screen receives the saved score via the
    existing Supabase Realtime connection.
-   Then double-click one shutter (60–349 ms between presses): its team's last
+   Then double-click one shutter (60–299 ms between presses): its team's last
    point must be removed, without first adding a temporary point. The other
    team's points must remain, even if it scored more recently.
    The page displays **Vstup Windows pomocníka / Windows helper input**, including

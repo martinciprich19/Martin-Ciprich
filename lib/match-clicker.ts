@@ -52,7 +52,7 @@ export function createMatchClickerHandler(actions: ClickerActions) {
     console.log('Stlačený kláves:', event.key, event.code)
     const key = event.key.toLowerCase()
     const helperMode = actions.isHelperMode?.() ?? false
-    const diagnosticKey = ['f13', 'f14', 'volumeup', 'audiovolumeup', 'volumedown',
+    const diagnosticKey = ['f13', 'f14', 'f15', 'f16', 'f17', 'f18', 'volumeup', 'audiovolumeup', 'volumedown',
       'audiovolumedown', 'mediaplaypause', 'enter', ' ', 'space', 'a', 'l'].includes(key)
     const report = (status: ClickerInputStatus) => {
       if (helperMode && diagnosticKey) actions.onDiagnostic?.(event.key, event.code, status)
@@ -64,7 +64,7 @@ export function createMatchClickerHandler(actions: ClickerActions) {
       return
     }
     const target = event.target
-    const helperKey = key === 'f13' || key === 'f14'
+    const helperKey = ['f13', 'f14', 'f15', 'f16', 'f17', 'f18'].includes(key)
     const helperToggle = helperMode && helperKey && target instanceof HTMLElement
       && target.matches('input[type="checkbox"][data-match-clicker-helper]')
     if (target instanceof HTMLElement && (target.isContentEditable
@@ -89,7 +89,7 @@ export function createMatchClickerHandler(actions: ClickerActions) {
 
     const teamA = key === 'f13' || ['a', 'volumeup', 'audiovolumeup'].includes(key) || spaceKey
     const teamB = key === 'f14' || ['l', 'volumedown', 'audiovolumedown', 'mediaplaypause', 'enter'].includes(key)
-    if (!teamA && !teamB && key !== 'z' && key !== 'm') return
+    if (!teamA && !teamB && !helperKey && key !== 'z' && key !== 'm') return
     if (!actions.isEnabled()) {
       report('disabled')
       return
@@ -97,6 +97,22 @@ export function createMatchClickerHandler(actions: ClickerActions) {
     event.preventDefault()
     if (event.repeat) {
       report('repeat')
+      return
+    }
+
+    if (['f15', 'f16', 'f17', 'f18'].includes(key)) {
+      const team: Team = key === 'f15' || key === 'f17' ? 'TEAM_A' : 'TEAM_B'
+      queue.push(() => {
+        if (key === 'f17' || key === 'f18') {
+          report('undo')
+          actions.onTeamUndo(team)
+        } else {
+          report('accepted')
+          if (team === 'TEAM_A') actions.onTeamAPoint()
+          else actions.onTeamBPoint()
+        }
+      })
+      flush()
       return
     }
 
@@ -129,7 +145,7 @@ export function createMatchClickerHandler(actions: ClickerActions) {
               else actions.onTeamBPoint()
             })
             flush()
-          }, 350))
+          }, 300))
         }
         return
       }

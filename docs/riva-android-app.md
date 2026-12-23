@@ -7,7 +7,7 @@ web pages and backend; nothing is copied into a separate database.
 
 ## Isolation and installation
 
-- App name: **RIVA Padel Test**, version 1.16.
+- App name: **RIVA Padel Test**, version 1.17.
 - Package: `sk.rivapadel.apptest`, distinct from the Chrome-installed PWA,
   standalone kiosk and Fully helper. It installs alongside them.
 - Cookies, login state and storage are private to this app. Log in separately.
@@ -40,6 +40,15 @@ local changes, and needs an internet connection.
 The APK is locally debug-signed for private testing, not a Play Store release.
 The build and APK are ignored by Git. No credentials are embedded.
 Return to the previous app at any time; uninstall only **RIVA Padel Test** if desired.
+
+Version 1.17 sends a scoring action only when the clicker is released: a press
+under two seconds adds a point, while holding at least two seconds removes that
+team's last point without first adding one. This requires the corresponding web
+update on the deployed site; older web versions will not recognize these inputs.
+Deploy and verify the web update before installing the APK. Older APK versions
+continue using double-click on the updated web. Test both physical clickers in a
+practice match: some devices may not report a sustained press and release.
+Cancellation, focus loss or disconnection discards an unfinished press.
 
 ## Native Android notifications
 
@@ -127,6 +136,8 @@ a local folder outside OneDrive; the signed APK is still copied into `dist`.
    Apply `scripts/082_scoreboard_serving_player.sql` after 073 to show the
    serving team and a tennis ball beside the current server. These follow the
    stored serving team/player, including tie-breaks, on each score refresh.
+   The TV polls every 200 ms without overlapping reads, potentially issuing
+   2.5 times as many requests as 500 ms polling. Network and save latency remain.
 7. Verify a point from each clicker appears on the tablet and TV, then test a
    pause/resume, finalization and rematch. Reopen the Android app and confirm it
    returns to this court (or its remembered active match).
@@ -251,10 +262,10 @@ When an editable-route `/match?id=...` opens, an in-app setup panel requires:
 3. Tap **Potvrdit klikre a otvorit zapas** and select the initial server.
 
 These assignment presses never score. Distinct Android IDs and descriptors map
-the same `VOLUME_UP` key to F13/F14; the existing web clicker handler remains
-responsible for scoring, authorization, busy/focus/pause guards and double-click.
-The user agent includes the existing `RivaAndroidKiosk/1` compatibility marker,
-so the deployed web enables native helper handling without a web modification.
+each device to its team. App 1.17 sends F15/F16 for a short press and F17/F18
+for a hold; older app versions send F13/F14 and use double-click. The web handler
+enforces authorization and busy/focus/pause guards. The user agent retains the
+`RivaAndroidKiosk/1` compatibility marker and adds `RivaClickerHold/1` in 1.17.
 
 The current match is hidden until confirmation. Viewer links (`view=viewer`) and
 scoreboards do not require clickers. Other `/match?id=...` links require setup
@@ -283,7 +294,8 @@ Native receipt counts are not proof of saved points.
 - Back navigation, external links, rotation, audio after a user gesture, restart
   and network error/recovery.
 - Both physical clickers: three alternating points per team, saved score on
-  another screen, double-click undo, no scoring during setup/paused/finished match.
+  another screen, hold-and-release undo (double-click on older app versions),
+  no scoring during setup/paused/finished match.
 - Switch apps with both clickers connected: setup does not return and no queued
   point is scored on resume. Reconnect either original clicker: no assignment
   panel returns, and delivered presses continue controlling the original team.
@@ -329,8 +341,8 @@ or replayed. A terminated WebView renderer offers explicit match recovery.
 The shared web clicker queue now catches synchronous scoring exceptions, clears
 pending burst actions and surfaces the error in the match instead of allowing an
 uncaught timer error. Errors disable clicker scoring until resolved/reloaded;
-the error panel can reload the same URL. Four or more presses still follow the
-existing rules: two presses 60–349 ms apart are a team undo, not two points.
+the error panel can reload the same URL. For older app versions and other
+double-click inputs, two presses 60–299 ms apart are a team undo, not two points.
 The match route also has an error boundary for rendering failures with retry
 and same-URL reload actions, not a redirect to game selection.
 This web update requires deployment independently from the APK. The reported

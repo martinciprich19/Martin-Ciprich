@@ -18,6 +18,7 @@ import android.view.HapticFeedbackConstants;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.Gravity;
 import android.view.WindowManager;
@@ -49,6 +50,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
     private static final int CAMERA_REQUEST = 12;
     private static final int PUSH_PERMISSION_REQUEST = 13;
     private final ClickerSession clickers = new ClickerSession();
+    private final ClickerHold clickerHold = new ClickerHold();
     private WebView web;
     private ScreenPreview screenPreview;
     private TextView status;
@@ -132,6 +134,10 @@ public final class MainActivity extends Activity implements InputManager.InputDe
             13, Color.rgb(156, 174, 183), false), 18);
         root.addView(setupScroll, new LinearLayout.LayoutParams(-1, -1));
         web = new WebView(this);
+        web.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) clickerHold.clear();
+            return false;
+        });
         screenPreview = new ScreenPreview(this, web);
         web.setBackgroundColor(BACKGROUND_COLOR);
         web.getSettings().setJavaScriptEnabled(true);
@@ -142,7 +148,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
         web.addJavascriptInterface(new NativePushBridge(), "RivaNativePush");
         web.addJavascriptInterface(new NativeHapticsBridge(), "RivaNativeHaptics");
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()
-            + " RivaAndroidKiosk/1 RivaPadelTest/1 RivaTelemetry/1");
+            + " RivaAndroidKiosk/1 RivaPadelTest/1 RivaTelemetry/1 RivaClickerHold/1");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
@@ -155,6 +161,7 @@ public final class MainActivity extends Activity implements InputManager.InputDe
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 denyCamera();
+                cancelPending();
                 loadFailed = false;
                 immersive();
                 trackMatch(url);
@@ -443,6 +450,11 @@ public final class MainActivity extends Activity implements InputManager.InputDe
             return super.dispatchKeyEvent(event);
         if (event.getAction() == KeyEvent.ACTION_UP) {
             clickers.release(id, key);
+            String mapped = clickerHold.release(id, key, team, event.getEventTime(), event.isCanceled());
+            if (mapped != null && foreground && hasWindowFocus() && !clickers.blocked()
+                && clickers.hasMatch() && web.hasFocus() && AppPolicy.trusted(web.getUrl())) {
+                sendClickerAction(mapped, team);
+            }
             return true;
         }
         if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0) return true;
@@ -476,8 +488,12 @@ public final class MainActivity extends Activity implements InputManager.InputDe
             status.setText("Kliker ignorovany: otvor zapas, potvrd oba klikre a tukni do zapasu.");
             return true;
         }
+        clickerHold.start(id, key, team, event.getEventTime());
+        return true;
+    }
+
+    private void sendClickerAction(String mapped, int team) {
         final int teamNumber = team + 1;
-        String mapped = team == 0 ? "F13" : "F14";
         web.evaluateJavascript("(function(){if(document.visibilityState!=='visible')return 'hidden';"
             + "return (document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',"
             + "{key:'" + mapped + "',code:'" + mapped + "',bubbles:true,cancelable:true}))"
@@ -489,7 +505,6 @@ public final class MainActivity extends Activity implements InputManager.InputDe
                     status.setText("Bod nebol pridany: stranka nie je viditelna.");
                 else message("Web neprijal kliker. Over podanie, pauzu a aktualnu webovu verziu RIVA.");
             });
-        return true;
     }
 
     private void offerExternal(String url) {
@@ -541,9 +556,11 @@ public final class MainActivity extends Activity implements InputManager.InputDe
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) immersive();
+        else cancelPending();
     }
 
     private void cancelPending() {
+        clickerHold.clear();
         if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('blur'))", null);
     }
 

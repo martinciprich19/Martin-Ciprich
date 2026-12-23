@@ -13,7 +13,7 @@ Migrácia `072_court_scoreboards.sql` pridáva oddelené adresy pre kiosk a moni
 - Kiosk pre hráčov: `/kiosk?courtId=<ID_KURTU>`
 - Monitor skóre: `/scoreboard/<ID_KURTU>`
 
-Kiosk priradí spustený zápas ku kurtu. Monitor je iba na čítanie a žiada obnovenie skóre každých 0,5 sekundy, bez súbežných požiadaviek. V porovnaní s 2,5 sekundami to môže vytvoriť až päťnásobnú záťaž čítania; skutočná latencia zahŕňa zápis skóre a sieť, takže zobrazenie do jednej sekundy nie je zaručené. V paneli `/arena-admin` sa pri každom kurte zobrazia priame odkazy na obe obrazovky. Otvor kiosk odkaz na tablete kurtu a monitor odkaz na displeji; monitor môžeš prepnúť do režimu celej obrazovky.
+Kiosk priradí spustený zápas ku kurtu. Monitor je iba na čítanie a žiada obnovenie skóre každých 0,2 sekundy, bez súbežných požiadaviek. V porovnaní s 0,5 sekundami to môže vytvoriť až 2,5-násobnú záťaž čítania; skutočná latencia zahŕňa zápis skóre a sieť, takže zobrazenie do jednej sekundy nie je zaručené. V paneli `/arena-admin` sa pri každom kurte zobrazia priame odkazy na obe obrazovky. Otvor kiosk odkaz na tablete kurtu a monitor odkaz na displeji; monitor môžeš prepnúť do režimu celej obrazovky.
 
 Pri párovaní v časti **Tablety a monitory kurtov** možno použiť **Pridať nový kurt**. Po zadaní názvu a potvrdení sa kurt vytvorí v aktuálnej aréne a automaticky vyberie; kód a ostatné údaje párovania zostávajú vyplnené. Rovnaký názov kurtu nemožno v jednej aréne vytvoriť dvakrát.
 

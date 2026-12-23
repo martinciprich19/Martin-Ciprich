@@ -84,7 +84,7 @@ export function ScoreboardView({ courtId }: { courtId: string }) {
     const isActive = () => active
     const queue = createScoreboardRefreshQueue(() => refresh(isActive))
     queue.request()
-    const timer = window.setInterval(() => queue.request(), 500)
+    const timer = window.setInterval(() => queue.request(), 200)
     return () => {
       active = false
       queue.stop()

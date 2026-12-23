@@ -49,8 +49,8 @@ test('native window, system bars and WebView use the RIVA dark background', () =
   const source = readFileSync(path.join(native, 'MainActivity.java'), 'utf8')
   assert.match(manifest, /android:theme="@style\/RivaTheme"/)
   const gradle = readFileSync(path.resolve('android', 'riva-app', 'app', 'build.gradle'), 'utf8')
-  assert.match(gradle, /versionCode 17/)
-  assert.match(gradle, /versionName '1\.16'/)
+  assert.match(gradle, /versionCode 18/)
+  assert.match(gradle, /versionName '1\.17'/)
   assert.match(theme, /parent="android:style\/Theme.Material.NoActionBar"/)
   assert.match(theme, /name="riva_background">#061016</)
   for (const item of ['windowBackground', 'colorBackground', 'statusBarColor', 'navigationBarColor']) {
@@ -103,6 +103,28 @@ test('real native clicker session and navigation policy preserve team identity a
           check(!AppPolicy.trusted("https://[invalid"),"malformed");
           check(!AppPolicy.trusted(null),"null");
           check(AppPolicy.resumable("https://www.rivasmartpadel.com/match?id=ec2db372-4940-41af-9466-5e94e1afd54d&mode=kiosk"),"resume match");
+          ClickerHold hold=new ClickerHold();
+          check(hold.release(1,24,0,100,false)==null,"release without press");
+          hold.start(1,24,0,100);
+          hold.start(2,24,1,100);
+          check("F15".equals(hold.release(1,24,0,250,false)),"150ms short press adds A");
+          check("F18".equals(hold.release(2,24,1,2100,false)),"2000ms hold undoes B");
+          hold.start(1,24,0,3000);
+          check("F15".equals(hold.release(1,24,0,4999,false)),"1999ms is short");
+          hold.start(1,24,0,5000);
+          check("F17".equals(hold.release(1,24,0,7000,false)),"2000ms hold undoes A");
+          hold.start(2,24,1,8000);
+          check("F16".equals(hold.release(2,24,1,8150,false)),"short press adds B");
+          hold.start(1,24,0,9000);
+          check(hold.release(1,24,0,9100,true)==null,"cancelled release ignored");
+          hold.start(1,24,0,10000);hold.clear();
+          check(hold.release(1,24,0,12100,false)==null,"lost context cancels hold");
+          hold.start(1,24,0,13000);
+          check(hold.release(1,25,0,15100,false)==null,"wrong key ignored");
+          hold.start(1,24,0,16000);
+          check(hold.release(1,24,1,18100,false)==null,"wrong team ignored");
+          hold.start(1,24,0,20000);
+          check(hold.release(1,24,0,19999,false)==null,"invalid clock ignored");
           check(!AppPolicy.resumable("https://www.rivapadel.app/match?id=ec2db372-4940-41af-9466-5e94e1afd54d&mode=kiosk"),"no old domain resume");
           check(!AppPolicy.resumable("https://evil.example/match?id=ec2db372-4940-41af-9466-5e94e1afd54d"),"no external resume");
           check(!AppPolicy.resumable(AppPolicy.HOME),"home not match");
@@ -163,7 +185,7 @@ test('real native clicker session and navigation policy preserve team identity a
         }
       }`)
     execFileSync(javac, ['-encoding', 'UTF-8', '--release', '8', '-d', folder,
-      path.join(native, 'AppPolicy.java'), path.join(native, 'ClickerSession.java'), harness], { stdio: 'pipe' })
+      path.join(native, 'AppPolicy.java'), path.join(native, 'ClickerSession.java'), path.join(native, 'ClickerHold.java'), harness], { stdio: 'pipe' })
     const output = execFileSync(java, ['-cp', folder, 'sk.rivapadel.apptest.NativeTest'], { encoding: 'utf8' })
     assert.match(output, /RIVA native assertions passed/)
   } finally {

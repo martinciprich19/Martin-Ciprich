@@ -301,12 +301,12 @@ test('helper toggle focus allows F13/F14 without enabling shortcuts in other inp
   assert.deepEqual(env.calls, ['A', 'B'])
 })
 
-test('one click waits exactly 350 ms; a released double-click removes only that team point', () => {
+test('one click waits exactly 300 ms; a released double-click removes only that team point', () => {
   for (const [key, team] of [['F13', 'TEAM_A'], ['F14', 'TEAM_B'], ['AudioVolumeUp', 'TEAM_A'], ['Enter', 'TEAM_B']]) {
     const env = setup()
     env.helper(key.startsWith('F'))
     env.press(key)
-    env.advance(349)
+    env.advance(299)
     assert.deepEqual(env.calls, [])
     env.press(key)
     assert.deepEqual(env.calls, [`undo-${team}`])
@@ -316,13 +316,36 @@ test('one click waits exactly 350 ms; a released double-click removes only that 
   const env = setup()
   env.helper(true)
   env.press('F13')
-  env.advance(349)
+  env.advance(299)
   assert.deepEqual(env.calls, [])
   env.advance(1)
   assert.deepEqual(env.calls, ['A'])
   env.press('F13')
-  env.advance(350)
+  env.advance(300)
   assert.deepEqual(env.calls, ['A', 'A'], 'a new click at the boundary starts a separate single click')
+})
+
+test('new Android release actions score immediately and preserve queued order without double-clicks', () => {
+  const env = setup()
+  env.helper(true)
+  env.press('F15')
+  assert.deepEqual(env.calls, ['A'])
+  env.press('F16')
+  assert.deepEqual(env.calls, ['A', 'B'])
+  env.busy(true)
+  env.press('F17')
+  env.press('F18')
+  env.press('F15')
+  assert.deepEqual(env.calls, ['A', 'B'])
+  env.busy(false)
+  env.advance(150)
+  assert.deepEqual(env.calls, ['A', 'B', 'undo-TEAM_A', 'undo-TEAM_B', 'A'])
+  env.advance(300)
+  assert.deepEqual(env.calls, ['A', 'B', 'undo-TEAM_A', 'undo-TEAM_B', 'A'])
+  env.helper(false)
+  env.press('F15')
+  env.press('F17')
+  assert.deepEqual(env.calls, ['A', 'B', 'undo-TEAM_A', 'undo-TEAM_B', 'A'])
 })
 
 test('clickers track double-clicks independently and ignore repeats, bounce and original media', () => {
