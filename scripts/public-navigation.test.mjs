@@ -38,8 +38,21 @@ const componentMocks = {
   'lucide-react': Object.fromEntries(['ArrowRight', 'Globe2', 'Gauge', 'Medal', 'Menu', 'ShieldCheck', 'Trophy', 'X'].map(name => [name, 'icon'])),
   '@/components/riva-logo': { RivaLogo: 'logo' },
   '@/components/league-selector': { LeagueSelector: 'selector' },
+  '@/components/page-reload-button': { PageReloadButton: 'reload' },
+  '@/components/legal-links': { LegalLinks: 'legal' },
   '@/components/language-provider': { useLanguage: () => ({ t: key => key }) },
 }
+
+test('public shell exposes the language selector on kiosks without the league selector', () => {
+  const { PublicShell } = load('components/public-shell.tsx', componentMocks)
+  function findSelector(tree) {
+    if (!tree || typeof tree !== 'object') return undefined
+    if (Array.isArray(tree)) return tree.map(findSelector).find(Boolean)
+    return tree.type === 'selector' ? tree : findSelector(tree.props?.children)
+  }
+  assert.equal(findSelector(PublicShell({ kioskMode: true })).props.languageOnly, true)
+  assert.equal(findSelector(PublicShell({ kioskMode: false })).props.languageOnly, false)
+})
 
 for (const [file, name] of [
   ['components/public-shell.tsx', 'PublicShell'],

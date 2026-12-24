@@ -6,6 +6,7 @@ import vm from 'node:vm'
 import { createHash } from 'node:crypto'
 import { MatchAudio } from '../lib/match-audio.ts'
 import { getWinnerAnnouncement, isPointAnnouncement } from '../lib/live-match-scoring.ts'
+import { getAmericanoState, parseAmericanoScore } from '../lib/americano-scoring.ts'
 
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
@@ -351,7 +352,17 @@ async function loadRoute() {
   })
   const source = await readFile(new URL('../app/api/match-speech/route.ts', import.meta.url), 'utf8')
   const module = new vm.SourceTextModule(stripTypeScriptTypes(source), { context })
+  const americanoSource = await readFile(new URL('../lib/americano-announcements.ts', import.meta.url), 'utf8')
+  const americanoModule = new vm.SourceTextModule(stripTypeScriptTypes(americanoSource), { context })
+  await americanoModule.link(async () => new vm.SyntheticModule(['getAmericanoState'], function () {
+    this.setExport('getAmericanoState', getAmericanoState)
+  }, { context }))
+  await americanoModule.evaluate()
   await module.link(async (name) => {
+    if (name === '@/lib/americano-announcements') return americanoModule
+    if (name === '@/lib/americano-scoring') return new vm.SyntheticModule(['parseAmericanoScore'], function () {
+      this.setExport('parseAmericanoScore', parseAmericanoScore)
+    }, { context })
     if (name === '@/lib/live-match-scoring') {
       return new vm.SyntheticModule(['getWinnerAnnouncement', 'isPointAnnouncement'], function () {
         this.setExport('getWinnerAnnouncement', getWinnerAnnouncement)
@@ -379,6 +390,22 @@ async function loadRoute() {
     setMatch: (value) => { match = { ...match, ...value } },
     setFailure: (status = 401, text = 'Provider rejected key server-secret-test') => { providerFailure = { status, text } } }
 }
+
+test('Americano uses the configured scoring voices and validates persisted match announcements', async () => {
+  const route = await loadRoute()
+  route.setMatch({ americano_score: { firstServer: { team: 'TEAM_A', player: 1 }, points: ['TEAM_A', 'TEAM_B'] } })
+  assert.equal((await route.post('Skóre 1 ku 1. Podáva Jana.', { language: 'sk' })).status, 200)
+  assert.match(route.calls.at(-1).url, /2bNrEsM0omyhLiEyOwqY$/)
+  assert.equal((await route.post('Score 1 to 1. Jana serves.', { language: 'en' })).status, 200)
+  assert.match(route.calls.at(-1).url, /wAGzRVkxKEs8La0lmdrE$/)
+  assert.equal((await route.post('Score 7 to 1.', { language: 'en' })).status, 400)
+  assert.equal((await route.post('Score 1 to 1. Someone else serves.', { language: 'en' })).status, 400)
+  route.setMatch({ americano_score: { firstServer: { team: 'TEAM_A', player: 1 }, points: Array(12).fill('TEAM_A') } })
+  assert.equal((await route.post('The winners are Martin and Peter. Score 12 to 0.', { language: 'en' })).status, 200)
+  assert.equal((await route.post('The winners are Jana and Eva. Score 12 to 0.', { language: 'en' })).status, 400)
+  route.setMatch({ americano_score: { firstServer: { team: 'TEAM_A', player: 1 }, points: Array.from({ length: 12 }, (_, i) => i % 2 ? 'TEAM_A' : 'TEAM_B') } })
+  assert.equal((await route.post('Zápas sa skončil remízou. Skóre 6 ku 6.', { language: 'sk' })).status, 200)
+})
 
 test('language selects separate voices and caches without changing Slovak delivery settings', async () => {
   const route = await loadRoute()

@@ -63,19 +63,6 @@ export function ScoringModeDialog({ onConfirm, onCancel, busy, error, children }
           ))}
         </fieldset>
         <fieldset disabled={busy} className="mt-5 space-y-3">
-          <legend className="mb-2 text-sm font-bold">{t('Formát setu', 'Set format')}</legend>
-          {(['standard', 'seven_games_no_tiebreak'] as const).map((value) => (
-            <label key={value} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${settings.set_format === value ? 'border-[#a8e63c] bg-[#a8e63c]/10' : 'border-app-line/15'}`}>
-              <input type="radio" name="set-format" value={value} checked={settings.set_format === value} onChange={() => setSettings((current) => ({ ...current, set_format: value }))} className="mt-1 accent-[#a8e63c]" />
-              <span><strong className="block">{value === 'standard' ? t('Klasický set', 'Standard set') : t('Sety do 7 gemov (bez tajbrejku)', 'Sets to 7 games (no tiebreak)')}</strong>
-                <span className="mt-1 block text-sm text-app-fg/60">{value === 'standard'
-                  ? t('Do 6 gemov; tajbrejk pri 6:6.', 'First to 6 games; tiebreak at 6:6.')
-                  : t('Hrá sa do 7 víťazných gemov. Pri stave 6:6 rozhodne 13. gem a set končí 7:6.', 'Play to 7 games. At 6:6, a regular 13th game decides the set, which ends 7:6.')}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        <fieldset disabled={busy} className="mt-5 space-y-3">
           <legend className="mb-2 text-sm font-bold">{t('Pravidlo pre 3. set', 'Deciding set')}</legend>
           {(['super_tiebreak', 'full_set'] as const).map((value) => (
             <label key={value} className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${settings.third_set_format === value ? 'border-[#a8e63c] bg-[#a8e63c]/10' : 'border-app-line/15'}`}>

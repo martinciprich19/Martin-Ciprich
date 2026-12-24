@@ -5,6 +5,7 @@ import { LoaderCircle, Radio, WifiOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { PageReloadButton } from '@/components/page-reload-button'
 import { createScoreboardRefreshQueue } from '@/lib/scoreboard-refresh-queue'
+import { getAmericanoState, parseAmericanoScore, type AmericanoScore } from '@/lib/americano-scoring'
 
 type CourtScore = {
   court_id: number | string
@@ -27,6 +28,7 @@ type CourtScore = {
   paused_at: string | null
   serving_team: 'TEAM_A' | 'TEAM_B' | null
   serving_player: 1 | 2 | null
+  americano_score?: AmericanoScore | null
 }
 
 type SponsorAd = {
@@ -65,7 +67,8 @@ export function ScoreboardView({ courtId }: { courtId: string }) {
         || !Number.isSafeInteger(Number(row.arena_id)))) {
         throw new Error('Odpoveď nepatrí tejto obrazovke kurtu.')
       }
-      setCourt(row ?? null)
+      const americanoScore = row?.americano_score == null ? null : parseAmericanoScore(row.americano_score)
+      setCourt(row ? { ...row, americano_score: americanoScore } : null)
       setFailed(false)
       failureLogged.current = false
     } catch (error) {
@@ -149,6 +152,8 @@ export function ScoreboardView({ courtId }: { courtId: string }) {
   }, [ads, currentAdIndex, hasMatch])
 
   const currentAd = ads.length ? ads[currentAdIndex % ads.length] : null
+  const displayCourt = court
+  const americanoState = displayCourt?.americano_score ? getAmericanoState(displayCourt.americano_score) : null
   const previousAd = ads.length > 1 && currentAdIndex > 0
     ? ads[(currentAdIndex - 1) % ads.length] : null
 
@@ -210,38 +215,38 @@ export function ScoreboardView({ courtId }: { courtId: string }) {
         </section>
       ) : (
         <section className="court-scoreboard-match" aria-live="polite">
-          {court.paused_at ? <p className="court-scoreboard-paused">Zápas je pozastavený</p> : null}
+          {displayCourt?.paused_at ? <p className="court-scoreboard-paused">Zápas je pozastavený</p> : null}
           <div className="court-scoreboard-table">
             <div className="court-scoreboard-columns">
               <span className="text-left">Hráči</span>
-              <span>Sety</span>
-              <span>Gemy</span>
-              <span>{court.tiebreak_score ? 'Tie-break' : 'Body'}</span>
+              <span>{americanoState ? '' : 'Sety'}</span>
+              <span>{americanoState ? '' : 'Gemy'}</span>
+              <span>{americanoState ? 'Americano' : displayCourt?.tiebreak_score ? 'Tie-break' : 'Body'}</span>
             </div>
             {[
               {
                 label: 'TÍM A',
-                serving: court.serving_team === 'TEAM_A',
+                serving: americanoState ? americanoState.server?.team === 'TEAM_A' : displayCourt?.serving_team === 'TEAM_A',
                 players: [court.team_a_player1_name, court.team_a_player2_name],
-                sets: court.team_a_sets,
-                games: court.team_a_games,
-                points: court.tiebreak_score
-                  ? String(court.tiebreak_score.a)
-                  : court.advantage_team === 'TEAM_A'
+                sets: americanoState ? '–' : displayCourt?.team_a_sets,
+                games: americanoState ? '–' : displayCourt?.team_a_games,
+                points: americanoState ? String(americanoState.a) : displayCourt?.tiebreak_score
+                  ? String(displayCourt.tiebreak_score.a)
+                  : displayCourt?.advantage_team === 'TEAM_A'
                     ? 'AD'
-                    : formatGameScore(court.team_a_game_score),
+                    : formatGameScore(displayCourt?.team_a_game_score ?? null),
               },
               {
                 label: 'TÍM B',
-                serving: court.serving_team === 'TEAM_B',
+                serving: americanoState ? americanoState.server?.team === 'TEAM_B' : displayCourt?.serving_team === 'TEAM_B',
                 players: [court.team_b_player1_name, court.team_b_player2_name],
-                sets: court.team_b_sets,
-                games: court.team_b_games,
-                points: court.tiebreak_score
-                  ? String(court.tiebreak_score.b)
-                  : court.advantage_team === 'TEAM_B'
+                sets: americanoState ? '–' : displayCourt?.team_b_sets,
+                games: americanoState ? '–' : displayCourt?.team_b_games,
+                points: americanoState ? String(americanoState.b) : displayCourt?.tiebreak_score
+                  ? String(displayCourt.tiebreak_score.b)
+                  : displayCourt?.advantage_team === 'TEAM_B'
                     ? 'AD'
-                    : formatGameScore(court.team_b_game_score),
+                    : formatGameScore(displayCourt?.team_b_game_score ?? null),
               },
             ].map((team) => (
               <div key={team.label} className="court-scoreboard-team">
@@ -249,7 +254,7 @@ export function ScoreboardView({ courtId }: { courtId: string }) {
                   <p className="court-scoreboard-team-label">{team.label}{team.serving ? <span className="court-scoreboard-serving-label"> · PODÁVA</span> : null}</p>
                   <div className="court-scoreboard-players">
                     {team.players.map((name, index) => {
-                      const serving = team.serving && court.serving_player === index + 1
+                      const serving = team.serving && (americanoState ? americanoState.server?.player : displayCourt?.serving_player) === index + 1
                       return <p key={index} className={serving ? 'court-scoreboard-server' : undefined} title={name ?? undefined}>
                         {serving ? <svg className="court-scoreboard-ball" viewBox="0 0 32 32" role="img" aria-label="Podávajúci hráč">
                           <circle cx="16" cy="16" r="15" fill="#ccff00" />

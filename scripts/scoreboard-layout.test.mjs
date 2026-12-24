@@ -9,6 +9,7 @@ import React from 'react'
 import * as jsxRuntime from 'react/jsx-runtime'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { loadBindings, transform } from 'next/dist/build/swc/index.js'
+import { getAmericanoState, parseAmericanoScore } from '../lib/americano-scoring.ts'
 
 test('TV scoreboard fits the viewport with large scores in every display state', { timeout: 90000 }, async (t) => {
   const browserPath = process.env.SCOREBOARD_TEST_BROWSER
@@ -53,6 +54,7 @@ test('TV scoreboard fits the viewport with large scores in every display state',
         PageReloadButton: () => React.createElement('button', { style: { width: 44, height: 44 }, 'aria-label': 'Reload' }, '↻'),
       }
       if (name === '@/lib/scoreboard-refresh-queue') return { createScoreboardRefreshQueue: () => ({ request() {}, stop() {} }) }
+      if (name === '@/lib/americano-scoring') return { getAmericanoState, parseAmericanoScore }
       if (name === '@/lib/supabase/client') return { createClient: () => ({
         storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="4000" height="3000"/%3E' } }) }) },
       }) }
@@ -104,6 +106,7 @@ test('TV scoreboard fits the viewport with large scores in every display state',
     await send('Page.enable')
     const states = {
       live: [court, false, false, [], 0],
+      americano: [{ ...court, americano_score: { firstServer: { team: 'TEAM_A', player: 1 }, points: ['TEAM_A', 'TEAM_B', 'TEAM_A'] } }, false, false, [], 0],
       paused: [{ ...court, paused_at: 'now', advantage_team: 'TEAM_A' }, false, false, [], 0],
       tiebreak: [{ ...court, tiebreak_score: { a: 12, b: 11 } }, false, false, [], 0],
       idle: [{ ...court, match_id: null }, false, false, [], 0],
@@ -120,6 +123,11 @@ test('TV scoreboard fits the viewport with large scores in every display state',
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
       for (const [name, state] of Object.entries(states)) {
         const html = `<html style="--font-inter:Arial"><head><style>${css}</style></head><body>${render(state)}</body></html>`
+        if (name === 'americano') {
+          assert.match(html, /Americano/)
+          assert.match(html, /court-scoreboard-points[^>]*>2<\/span>/)
+          assert.match(html, /court-scoreboard-points[^>]*>1<\/span>/)
+        }
         await send('Page.navigate', { url: `data:text/html;charset=utf-8,${encodeURIComponent(html)}` })
         const { result, exceptionDetails } = await send('Runtime.evaluate', {
           expression: `Promise.all(document.getAnimations().filter(animation => Number.isFinite(animation.effect.getComputedTiming().endTime)).map(animation => animation.finished)).then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {

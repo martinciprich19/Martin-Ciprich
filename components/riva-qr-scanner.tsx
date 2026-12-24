@@ -19,6 +19,7 @@ import type { MatchSettings } from '@/lib/live-match-scoring'
 import { QrPlayerSearch } from '@/components/qr-player-search'
 import { assignQrPair, assignQrPlayer, type QrRoster } from '@/lib/qr-roster'
 import { markKioskActivity } from '@/lib/use-kiosk-inactivity'
+import { getKioskCourtArenaId } from '@/lib/kiosk-court-arena'
 
 type ScannedPlayer = { id: string; name: string }
 const slots = [
@@ -36,6 +37,7 @@ export function RivaQrScanner({ onClose, kioskMode = false, courtId = null }: { 
   tRef.current = t
   const videoRef = useRef<HTMLVideoElement>(null)
   const viewfinderRef = useRef<HTMLDivElement>(null)
+  const scanningLayoutRef = useRef<HTMLDivElement>(null)
   const scannerRef = useRef<QrScanner | null>(null)
   const playersRef = useRef<QrRoster>([null, null, null, null])
   const assignmentHistoryRef = useRef<number[][]>([])
@@ -47,6 +49,17 @@ export function RivaQrScanner({ onClose, kioskMode = false, courtId = null }: { 
   const [lastScannedPlayer, setLastScannedPlayer] = useState<ScannedPlayer | null>(null)
   const [selectedArenaId, setSelectedArenaId] = useState('')
   const { data: arenas = [], error: arenasError, isLoading: arenasLoading, mutate: reloadArenas } = useSWR(leagueLoading ? null : ['arenas', 'all'], () => fetchArenas())
+  const pairedCourt = kioskMode && courtId !== null
+  const { data: kioskArenaId, error: kioskArenaError, isLoading: kioskArenaLoading, mutate: reloadKioskArena } = useSWR(
+    pairedCourt ? ['kiosk-court-arena', courtId] : null,
+    async ([, id]: [string, string]) => {
+      const { data, error: courtError } = await createClient().rpc('get_court_scoreboard', { p_court_id: Number(id) })
+      if (courtError) throw courtError
+      return getKioskCourtArenaId(data, id)
+    },
+  )
+  const effectiveArenaId = pairedCourt ? kioskArenaId : selectedArenaId
+  const selectedArena = arenas.find((item) => item.id === effectiveArenaId)
   const arenaRef = useRef('')
   const [setupReady, setSetupReady] = useState(false)
   const [isChecking, setIsChecking] = useState(false)
@@ -64,6 +77,9 @@ export function RivaQrScanner({ onClose, kioskMode = false, courtId = null }: { 
   useEffect(() => {
     if (arenasError) console.error('Načítanie zoznamu arén zlyhalo:', arenasError)
   }, [arenasError])
+  useEffect(() => {
+    if (kioskArenaError) console.error('Načítanie arény priradeného kiosku zlyhalo:', kioskArenaError)
+  }, [kioskArenaError])
 
   useEffect(() => {
     if (!lastScannedPlayer) return
@@ -71,14 +87,19 @@ export function RivaQrScanner({ onClose, kioskMode = false, courtId = null }: { 
     return () => window.clearTimeout(timer)
   }, [lastScannedPlayer])
 
+  useEffect(() => {
+    if (setupReady) scanningLayoutRef.current?.scrollIntoView({ block: 'start' })
+  }, [setupReady])
+
   async function startSetup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isChecking) return
     setIsChecking(true)
     setError('')
     try {
-      const selectedArena = arenas.find((item) => item.id === selectedArenaId)
-      if (!selectedArena) throw new Error(t('Vyber aktívnu arénu zo zoznamu.', 'Select an active arena from the list.'))
+      if (!selectedArena || (pairedCourt && (kioskArenaLoading || kioskArenaError))) throw new Error(pairedCourt
+        ? t('Arénu priradeného kiosku sa nepodarilo overiť.', 'Could not verify the arena assigned to this kiosk.')
+        : t('Vyber aktívnu arénu zo zoznamu.', 'Select an active arena from the list.'))
       arenaRef.current = selectedArena.name
       liveMatchIdRef.current = crypto.randomUUID()
       deviceTokenRef.current = createQrDeviceToken()
@@ -281,14 +302,16 @@ export function RivaQrScanner({ onClose, kioskMode = false, courtId = null }: { 
   const activeSlot = manualSlot ?? players.findIndex((player) => player === null)
   const currentSlot = slots[activeSlot]
   return (
-    <section className="mx-auto max-w-xl">
+    <section className={`mx-auto ${setupReady ? 'max-w-6xl' : 'max-w-xl'}`}>
       <button type="button" onClick={onClose} disabled={isCreating} className="inline-flex min-h-11 items-center gap-2 text-sm text-app-fg/60 hover:text-app-accent"><ArrowLeft size={17} aria-hidden="true" />{t('Späť na výber hry', 'Back to game selection')}</button>
-      <div className="mt-5 rounded-3xl border border-violet-300/20 bg-app-court/95 p-6 sm:p-8">
-        <ScanQrCode size={36} className="text-app-violet-200" aria-hidden="true" />
-        <h1 className="mt-4 text-2xl font-black">{t('QR ligový zápas', 'QR league match')}</h1>
-        <p className="mt-3 text-sm leading-6 text-app-fg/55">{t('Prihlásenie na tomto zariadení nie je potrebné. Naskenujte QR kódy štyroch hráčov v poradí podľa miest. Skóre ovláda zariadenie, ktoré zápas vytvorí. Výsledok a ELO sa uložia pri ukončení zápasu alebo spustení ďalšieho. Dovtedy možno vrátiť víťazný bod; potvrdenia hráčov nie sú potrebné.', 'No login is needed on this device. Scan four players in slot order. The creating device controls the score. The result and ELO are saved when ending the match or starting the next one. Until then, the winning point can be undone; player confirmations are not required.')}</p>
+      <div className="mt-3 rounded-3xl border border-violet-300/20 bg-app-court/95 p-5 sm:p-6">
+        <div className="flex items-center gap-3">
+          <ScanQrCode size={28} className="shrink-0 text-app-violet-200" aria-hidden="true" />
+          <h1 className="text-2xl font-black">{t('QR ligový zápas', 'QR league match')}</h1>
+        </div>
         <p className="mt-2 text-sm text-app-fg/55">{t('Spoločný QR kód dvojice pridá oboch hráčov do jedného voľného tímu.', 'A shared pair QR code adds both players to one empty team.')}</p>
         {!setupReady ? <form onSubmit={startSetup} className="mt-5 space-y-3">
+          {!pairedCourt ? <>
           <label htmlFor="qr-match-arena" className="block text-sm">{t('Aréna / kurt', 'Arena / court')}</label>
           <select id="qr-match-arena" required value={selectedArenaId} onChange={(event) => setSelectedArenaId(event.target.value)}
             disabled={isChecking || leagueLoading || arenasLoading || Boolean(arenasError) || arenas.length === 0}
@@ -300,9 +323,16 @@ export function RivaQrScanner({ onClose, kioskMode = false, courtId = null }: { 
             : arenasError ? <div role="alert" className="mt-2 text-xs text-app-amber-200">{t('Zoznam arén sa nepodarilo načítať.', 'Could not load the arena list.')} <button type="button" onClick={() => void reloadArenas()} className="underline">{t('Skúsiť znova', 'Retry')}</button></div>
               : arenas.length === 0 ? <p role="status" className="mt-2 text-xs text-app-amber-200">{t('Zatiaľ nie sú dostupné aktívne arény.', 'There are no active arenas available yet.')}</p>
                 : <p className="mt-2 text-xs text-app-fg/45">{t('Pre QR zápas môžeš vybrať aktívnu arénu v ktorejkoľvek krajine.', 'For a QR match, you can select an active arena in any country.')}</p>}
-          <button type="submit" disabled={isChecking || leagueLoading || arenasLoading || Boolean(arenasError) || arenas.length === 0 || !selectedArenaId} className="min-h-12 rounded-xl bg-[#a8e63c] px-5 font-bold text-[#061016] disabled:cursor-not-allowed disabled:opacity-50">{isChecking ? t('Pripravujem skener…', 'Preparing scanner…') : t('Začať skenovanie', 'Start scanning')}</button>
+          </> : kioskArenaLoading || arenasLoading || leagueLoading
+            ? <p role="status" className="text-sm text-app-fg/60">{t('Načítavam arénu kiosku…', 'Loading the kiosk arena…')}</p>
+            : kioskArenaError || arenasError || !selectedArena
+              ? <div role="alert" className="text-sm text-app-amber-200">{t('Arénu priradeného kiosku sa nepodarilo načítať. Skontroluj priradenie kurtu.', 'Could not load the kiosk arena. Check the court assignment.')} <button type="button" onClick={() => { void reloadKioskArena(); void reloadArenas() }} className="underline">{t('Skúsiť znova', 'Retry')}</button></div>
+              : <p className="text-sm text-app-fg/65">{t('Aréna', 'Arena')}: <strong className="text-app-fg">{selectedArena.name}</strong></p>}
+          <button type="submit" disabled={isChecking || leagueLoading || arenasLoading || Boolean(arenasError) || !selectedArena || (pairedCourt && (kioskArenaLoading || Boolean(kioskArenaError)))} className="min-h-12 rounded-xl bg-[#a8e63c] px-5 font-bold text-[#061016] disabled:cursor-not-allowed disabled:opacity-50">{isChecking ? t('Pripravujem skener…', 'Preparing scanner…') : t('Začať skenovanie', 'Start scanning')}</button>
         </form> : <>
-          <div className="mt-5 grid grid-cols-2 gap-3">
+          <div ref={scanningLayoutRef} className="mt-5 grid scroll-mt-4 items-start gap-5 md:grid-cols-2 md:gap-6">
+          <div className="order-2 min-w-0 md:order-1">
+          <div className="grid grid-cols-2 gap-3">
             {slots.map((slot, index) => <div key={index} className={`min-w-0 rounded-xl border p-3 transition-colors duration-300 motion-reduce:transition-none ${index === activeSlot ? 'border-[#a8e63c] bg-[#a8e63c]/10' : players[index] ? 'border-[#a8e63c]/35 bg-[#a8e63c]/5' : 'border-app-line/15'}`}>
               <p className="text-xs text-app-fg/65">{t('Tím', 'Team')} {slot.team} · {t('Hráč', 'Player')} {slot.player}</p>
               <p key={players[index]?.id ?? 'empty'} className={`mt-1 font-bold ${players[index] ? 'qr-player-arrival' : ''}`}>{players[index] ? <Check size={16} className="mr-1 inline text-app-accent" aria-hidden="true" /> : null}{players[index]?.name ?? t('Čaká na QR kód', 'Waiting for QR code')}</p>
@@ -323,9 +353,16 @@ export function RivaQrScanner({ onClose, kioskMode = false, courtId = null }: { 
                 }} /> : null}
             </div>)}
           </div>
-          <h2 role="status" className="mt-5 text-center text-xl font-bold text-app-accent">{currentSlot ? `${manualSearch ? t('Vyber hráča', 'Select player') : t('Skenuj', 'Scan')}: ${t('Tím', 'Team')} ${currentSlot.team} · ${t('Hráč', 'Player')} ${currentSlot.player}` : t('Všetci hráči sú pridaní', 'All players added')}</h2>
+          {!isStarting && !isCreating && !isResolving && !(playerCount === 4 && lastScannedPlayer) ? <div className="mt-4 flex flex-wrap gap-3">
+            {playerCount === 4 ? <button type="button" onClick={() => setChoosingRules(true)} className="min-h-11 rounded-xl bg-[#a8e63c] px-4 font-bold text-[#061016]">{t('Vybrať pravidlá a začať', 'Choose rules and start')}</button> : <button type="button" onClick={() => { setManualSlot(null); setAttempt((current) => current + 1) }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-app-line/15 px-4 text-sm"><Camera size={17} aria-hidden="true" />{t('Skenovať znova', 'Scan again')}</button>}
+            {playerCount > 0 ? <button type="button" onClick={removeLastPlayer} className="min-h-11 rounded-xl border border-app-line/15 px-4 text-sm">{t('Odobrať posledné pridanie', 'Undo last addition')}</button> : null}
+          </div> : null}
+          </div>
+          <div className="order-1 min-w-0 md:order-2">
+          <h2 role="status" className="text-center text-xl font-bold text-app-accent">{currentSlot ? `${manualSearch ? t('Vyber hráča', 'Select player') : t('Skenuj', 'Scan')}: ${t('Tím', 'Team')} ${currentSlot.team} · ${t('Hráč', 'Player')} ${currentSlot.player}` : t('Všetci hráči sú pridaní', 'All players added')}</h2>
+          {error ? <p role="alert" className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-app-red-200">{error}</p> : null}
           <p role="status" className="mt-2 min-h-6 text-center text-sm text-app-fg/70">{lastScannedPlayer ? `${lastScannedPlayer.name} — ${t('hráč pridaný', 'player added')}` : manualSearch ? t('Vyhľadaj a vyber hráča pre zvýraznené miesto.', 'Find and select a player for the highlighted slot.') : t('Umiestni celý QR kód do zeleného rámčeka.', 'Place the entire QR code inside the green frame.')}</p>
-          <div className={`relative mt-4 aspect-square overflow-hidden rounded-2xl border border-app-line/10 bg-black transition-opacity duration-300 motion-reduce:transition-none ${manualSearch || (playerCount === 4 && !lastScannedPlayer) ? 'hidden' : ''} ${isCreating ? 'opacity-0' : 'opacity-100'}`}>
+          <div className={`relative mx-auto mt-4 aspect-square w-full max-w-[min(100%,45vh)] overflow-hidden rounded-2xl border border-app-line/10 bg-black transition-opacity duration-300 motion-reduce:transition-none ${manualSearch || (playerCount === 4 && !lastScannedPlayer) ? 'hidden' : ''} ${isCreating ? 'opacity-0' : 'opacity-100'}`}>
             <video ref={videoRef} autoPlay playsInline muted aria-label={t('Kamera QR skenera', 'QR scanner camera')} className="h-full w-full object-cover" />
             <div ref={viewfinderRef} aria-hidden="true" className={`qr-viewfinder ${lastScannedPlayer ? 'qr-viewfinder-success' : ''}`}
               style={{ left: `${(1 - QR_VIEWFINDER_RATIO) * 50}%`, top: `${(1 - QR_VIEWFINDER_RATIO) * 50}%`, width: `${QR_VIEWFINDER_RATIO * 100}%`, height: `${QR_VIEWFINDER_RATIO * 100}%` }}>
@@ -337,16 +374,14 @@ export function RivaQrScanner({ onClose, kioskMode = false, courtId = null }: { 
             </div>
           </div>
           {isStarting || isResolving || isCreating ? <p role="status" className="mt-3 text-sm text-app-fg/60">{isCreating ? t('Vytváram zápas…', 'Creating match…') : isResolving ? t('Overujem hráča…', 'Checking player…') : t('Spúšťam kameru…', 'Starting camera…')}</p> : null}
-          <div className="mt-4 rounded-xl border border-app-line/15 bg-black/20 p-3 text-xs">
+          </div>
+          <div className="order-3 rounded-xl border border-app-line/15 bg-black/20 p-3 text-xs md:col-start-2">
             <p className="font-semibold text-app-fg/65">{t('Diagnostika QR – prečítaný obsah', 'QR diagnostics – decoded content')}</p>
             <pre role="status" className="mt-2 whitespace-pre-wrap break-all text-app-fg">{decodedText === null ? t('Zatiaľ nebol rozpoznaný žiadny QR kód.', 'No QR code detected yet.') : decodedText}</pre>
           </div>
-          {!isStarting && !isCreating && !isResolving && !(playerCount === 4 && lastScannedPlayer) ? <div className="mt-4 flex flex-wrap gap-3">
-            {playerCount === 4 ? <button type="button" onClick={() => setChoosingRules(true)} className="min-h-11 rounded-xl bg-[#a8e63c] px-4 font-bold text-[#061016]">{t('Vybrať pravidlá a začať', 'Choose rules and start')}</button> : <button type="button" onClick={() => { setManualSlot(null); setAttempt((current) => current + 1) }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-app-line/15 px-4 text-sm"><Camera size={17} aria-hidden="true" />{t('Skenovať znova', 'Scan again')}</button>}
-            {playerCount > 0 ? <button type="button" onClick={removeLastPlayer} className="min-h-11 rounded-xl border border-app-line/15 px-4 text-sm">{t('Odobrať posledné pridanie', 'Undo last addition')}</button> : null}
-          </div> : null}
+          </div>
         </>}
-        {error ? <p role="alert" className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-app-red-200">{error}</p> : null}
+        {!setupReady && error ? <p role="alert" className="mt-4 rounded-xl bg-red-400/10 p-3 text-sm text-app-red-200">{error}</p> : null}
       </div>
       {choosingRules ? <ScoringModeDialog busy={isCreating} error={error} onCancel={() => setChoosingRules(false)} onConfirm={(mode) => void createMatch(mode)} /> : null}
     </section>

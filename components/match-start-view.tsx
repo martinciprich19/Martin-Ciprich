@@ -3,10 +3,9 @@
 import { useCallback, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowRight, Keyboard, LoaderCircle, ScanQrCode, Zap } from 'lucide-react'
+import { ArrowRight, Keyboard, LoaderCircle, ScanQrCode, Trophy, Zap } from 'lucide-react'
 import { useLanguage } from '@/components/language-provider'
 import { useLeague } from '@/components/league-provider'
-import { MatchView } from '@/components/match-view'
 import { ScoringModeDialog } from '@/components/scoring-mode-dialog'
 import type { MatchSettings } from '@/lib/live-match-scoring'
 import { RivaQrScanner } from '@/components/riva-qr-scanner'
@@ -14,6 +13,8 @@ import { getErrorMessage } from '@/lib/errors'
 import { createClient } from '@/lib/supabase/client'
 import { useKioskInactivity } from '@/lib/use-kiosk-inactivity'
 import { isMissingFirstPlayerRotation } from '@/lib/serve-rotation-error'
+import { AmericanoMatchSetup } from '@/components/americano-match-setup'
+import { MatchFormatRouter } from '@/components/match-format-router'
 
 export function MatchStartView({ kioskMode = false }: { kioskMode?: boolean }) {
   const router = useRouter()
@@ -29,6 +30,7 @@ export function MatchStartView({ kioskMode = false }: { kioskMode?: boolean }) {
   const [isCreating, setIsCreating] = useState(false)
   const [error, setError] = useState('')
   const [isScanning, setIsScanning] = useState(false)
+  const [americanoOpen, setAmericanoOpen] = useState(false)
   const creatingRef = useRef(false)
   const inactivityResetRef = useRef(false)
   const [choosingRules, setChoosingRules] = useState(false)
@@ -37,13 +39,14 @@ export function MatchStartView({ kioskMode = false }: { kioskMode?: boolean }) {
   const resetKioskFlow = useCallback(() => {
     inactivityResetRef.current = true
     setIsScanning(false)
+    setAmericanoOpen(false)
     setChoosingRules(false)
     setNicknames(['', '', '', ''])
     setError('')
     router.replace(kioskMode ? `/match?mode=kiosk${courtId ? `&courtId=${courtId}` : ''}` : '/match')
   }, [courtId, kioskMode, router])
 
-  useKioskInactivity(matchId === null && !isScanning && (choosingRules || isCreating), resetKioskFlow)
+  useKioskInactivity(matchId === null && !isScanning && (americanoOpen || choosingRules || isCreating), resetKioskFlow)
 
   async function startQuickGame(settings: MatchSettings) {
     if (creatingRef.current || leagueLoading) return
@@ -90,8 +93,49 @@ export function MatchStartView({ kioskMode = false }: { kioskMode?: boolean }) {
     }
   }
 
-  if (matchId !== null) return <MatchView key={matchId} matchId={matchId} kioskMode={kioskMode} viewerMode={viewerMode} courtId={courtId} />
+  async function startAmericano(names: string[]) {
+    if (creatingRef.current || leagueLoading) return
+    creatingRef.current = true
+    inactivityResetRef.current = false
+    setIsCreating(true)
+    setError('')
+    try {
+      const { data, error: insertError } = await createClient().from('live_matches').insert({
+        challenge_id: null, match_pin: null, is_pin_activated: false,
+        ...(courtId ? { court_id: Number(courtId) } : {}),
+        country_code: country,
+        team_a_player1_name: names[0], team_a_player2_name: names[1],
+        team_b_player1_name: names[2], team_b_player2_name: names[3],
+        serving_team: null, initial_server_chosen: false,
+        americano_score: { firstServer: null, points: [] },
+      }).select('id').single()
+      if (insertError) throw insertError
+      if (!data || typeof data.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.id)) {
+        throw new Error(t('Databáza nevrátila platný zápas.', 'The database did not return a valid match.'))
+      }
+      if (!inactivityResetRef.current) {
+        router.push(`/match?id=${encodeURIComponent(data.id)}${kioskMode ? '&mode=kiosk' : ''}${courtId ? `&courtId=${courtId}` : ''}`)
+      }
+    } catch (createError) {
+      console.error('Vytvorenie Americano zápasu zlyhalo:', createError)
+      const missingFormat = typeof createError === 'object' && createError !== null
+        && 'code' in createError && (createError.code === 'PGRST204' || createError.code === '42703')
+      setError(missingFormat
+        ? t('V databáze chýba Americano formát. Najprv spusti SQL migráciu 116.', 'The database is missing the Americano format. Apply SQL migration 116 first.')
+        : getErrorMessage(createError, t('Americano zápas sa nepodarilo vytvoriť. Skontroluj SQL migráciu 116.', 'Could not create the Americano match. Check SQL migration 116.')))
+    } finally {
+      creatingRef.current = false
+      setIsCreating(false)
+    }
+  }
+
+  if (matchId !== null) return <MatchFormatRouter key={matchId} matchId={matchId} kioskMode={kioskMode} viewerMode={viewerMode} courtId={courtId} />
   if (isScanning) return <RivaQrScanner key={country} kioskMode={kioskMode} courtId={courtId} onClose={() => setIsScanning(false)} />
+  if (americanoOpen) return <>
+    <AmericanoMatchSetup leagueLoading={leagueLoading} busy={isCreating} onBack={() => { setAmericanoOpen(false); setNicknames(['', '', '', '']); setError('') }}
+      onReady={(names) => void startAmericano(names)} />
+    {error ? <p role="alert" className="mx-auto mt-4 max-w-2xl text-sm text-app-red-300">{error}</p> : null}
+  </>
 
   const cardClass = 'group flex min-h-80 flex-col items-start rounded-3xl border bg-app-court/95 p-7 text-left shadow-xl transition duration-200 motion-safe:hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#a8e63c] sm:p-8'
 
@@ -102,6 +146,7 @@ export function MatchStartView({ kioskMode = false }: { kioskMode?: boolean }) {
         <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">{t('Začni svoj zápas', 'Start your match')}</h1>
         <p className="mt-4 text-sm leading-6 text-app-fg/55 sm:text-base">{t('Vyber si spôsob hry a poď na kurt.', 'Choose how to play and head to the court.')}</p>
       </header>
+
 
       {error ? <p role="alert" className="mt-6 rounded-xl border border-red-400/25 bg-red-400/10 p-4 text-center text-sm text-app-red-200">{error}</p> : null}
 
@@ -127,6 +172,15 @@ export function MatchStartView({ kioskMode = false }: { kioskMode?: boolean }) {
           <span className="mt-auto flex items-center gap-2 pt-6 text-sm font-bold text-app-violet-200">{t('Spustiť skener', 'Start scanner')}<ArrowRight size={18} aria-hidden="true" className="transition-transform group-hover:translate-x-1" /></span>
         </button>
       </div>
+      <button type="button" onClick={() => { inactivityResetRef.current = false; setError(''); setAmericanoOpen(true) }}
+        className="mt-5 flex w-full flex-col gap-5 rounded-3xl border border-amber-300/20 bg-app-court/95 p-7 text-left shadow-xl transition hover:border-amber-300/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#a8e63c] sm:flex-row sm:items-center sm:p-8">
+        <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-amber-300/10 text-amber-200"><Trophy size={38} aria-hidden="true" /></span>
+        <span>
+          <span className="block text-2xl font-black">{t('Americano – Štefanský turnaj', 'Americano – St. Stephen’s tournament')}</span>
+          <span className="mt-3 block text-sm leading-6 text-app-fg/55">{t('Zapíšte štyroch hráčov menom alebo cez QR a začnite jeden neoficiálny zápas bez ELO.', 'Enter four players by name or QR and start one unofficial match without ELO.')}</span>
+          <span className="mt-4 flex items-center gap-2 text-sm font-bold text-amber-200">{t('Zapísať hráčov', 'Add players')} <ArrowRight size={18} aria-hidden="true" /></span>
+        </span>
+      </button>
       {choosingRules ? <ScoringModeDialog busy={isCreating} error={error} onCancel={() => { setChoosingRules(false); setNicknames(['', '', '', '']) }} onConfirm={(mode) => void startQuickGame(mode)}>
         <fieldset disabled={isCreating} className="mt-4">
           <legend className="text-sm font-bold">{t('Prezývky hráčov', 'Player nicknames')} <span className="font-normal text-app-fg/45">({t('voliteľné', 'optional')})</span></legend>

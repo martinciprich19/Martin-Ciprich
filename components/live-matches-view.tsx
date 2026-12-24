@@ -13,6 +13,7 @@ import { arenasForRegion, matchInRegion } from '@/lib/live-match-filters'
 import { matchHasPlayerName } from '@/lib/match-players'
 import { subdivisionCode, type CountryCode } from '@/lib/countries'
 import { myLiveMatchIds, type LiveMatchChallengeRoster, type LiveMatchRoster } from '@/lib/my-live-matches'
+import { getAmericanoState, parseAmericanoScore, type AmericanoScore } from '@/lib/americano-scoring'
 
 type LiveMatch = {
   country_code: CountryCode
@@ -33,6 +34,7 @@ type LiveMatch = {
   arena_name: string | null
   city: string | null
   region: string | null
+  americano_score?: AmericanoScore | null
 }
 
 const ALL_REGIONS = 'all-regions'
@@ -220,7 +222,9 @@ function CountryLiveMatchesView() {
         </div>
       ) : (
         <ul className="mt-6 grid gap-4 lg:grid-cols-2">
-          {visibleMatches.map((match) => (
+          {visibleMatches.map((match) => {
+            const americano = match.americano_score == null ? null : getAmericanoState(parseAmericanoScore(match.americano_score))
+            return (
             <li key={match.id}>
               <Link href={`/match?id=${encodeURIComponent(match.id)}&view=viewer`} className="group block rounded-2xl border border-app-line/10 bg-app-panel p-5 transition hover:border-[#a8e63c]/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a8e63c]">
                 <div className="flex items-start justify-between gap-4">
@@ -241,17 +245,17 @@ function CountryLiveMatchesView() {
                     <p className="truncate text-sm font-bold text-app-fg">{match.team_b_player1_name} / {match.team_b_player2_name}</p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-app-fg/40">{t('Sety', 'Sets')}</p>
-                    <p className="mt-1 text-xl font-black tabular-nums text-app-fg">{match.team_a_sets} : {match.team_b_sets}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-app-fg/40">{americano ? 'Americano' : t('Sety', 'Sets')}</p>
+                    <p className="mt-1 text-xl font-black tabular-nums text-app-fg">{americano ? americano.a : match.team_a_sets} : {americano ? americano.b : match.team_b_sets}</p>
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-app-line/10 pt-3 text-xs text-app-fg/45">
-                  <span>{t('Gemy', 'Games')} {match.team_a_games}:{match.team_b_games} · {t('Body', 'Points')} {match.team_a_game_score}:{match.team_b_game_score}</span>
+                  <span>{americano ? `${t('Odohrané body', 'Points played')} ${americano.a + americano.b}/12` : <>{t('Gemy', 'Games')} {match.team_a_games}:{match.team_b_games} · {t('Body', 'Points')} {match.team_a_game_score}:{match.team_b_game_score}</>}</span>
                   <span className="inline-flex items-center gap-1 font-bold text-app-highlight">{t('Otvoriť zápas', 'Open match')}<ArrowRight size={13} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" /></span>
                 </div>
               </Link>
             </li>
-          ))}
+          )})}
         </ul>
       )}
     </section>

@@ -1,5 +1,15 @@
 # Finished-match statistics
 
+## Americano – Štefanský turnaj
+
+Apply migrations `116_americano_matches.sql` and `117_americano_serve_draw.sql`
+in that order before deploying. An unofficial match has four named players and
+exactly 12 total points, including a possible 6:6 draw. The opening team is drawn
+on the match screen; service changes every two points. Profile QR codes only fill
+names, without creating ELO or profile results. Scores and corrections are saved,
+and appear on the TV and public live-match list. Matches support clickers, voice,
+statistics and pausing through the existing resume PIN flow.
+
 ## Automatic home arena
 
 Apply [111_auto_home_arena.sql](../scripts/111_auto_home_arena.sql) after

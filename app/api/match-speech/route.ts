@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { createHash } from 'node:crypto'
 import { getWinnerAnnouncement, isPointAnnouncement } from '@/lib/live-match-scoring'
+import { getAmericanoAnnouncements } from '@/lib/americano-announcements'
+import { parseAmericanoScore } from '@/lib/americano-scoring'
 
 export const runtime = 'nodejs'
 
@@ -138,8 +140,11 @@ export async function POST(request: Request) {
   const isWinnerAnnouncement = text.startsWith('Zápas vyhral tím ') || text.startsWith('Team 1 won the match.') || text.startsWith('Team 2 won the match.')
   const isCombinedWinnerAnnouncement = (winnerText: string) => text.startsWith(`${winnerText} `)
     && isPointAnnouncement(text.slice(winnerText.length + 1))
+  const isAmericanoCandidate = /^(?:Skóre |Score |Bod bol odobratý\. Skóre |Point removed\. Score |Víťazmi sú |The winners are |Zápas sa skončil remízou\. Skóre |The match is a draw\. Score )/.test(text)
+    && text.length <= 500
+  const isAmericanoSpecific = isAmericanoCandidate && !allowedAnnouncements.has(text) && !isPointAnnouncement(text) && !isWinnerAnnouncement
   if (!text.endsWith('.')
-    || (!allowedAnnouncements.has(text) && !isPointAnnouncement(text) && !isWinnerAnnouncement)) {
+    || (!allowedAnnouncements.has(text) && !isPointAnnouncement(text) && !isWinnerAnnouncement && !isAmericanoCandidate)) {
     return Response.json({ error: 'Neplatné hlásenie alebo zápas.' }, { status: 400 })
   }
   const voice = language === 'en'
@@ -155,13 +160,35 @@ export async function POST(request: Request) {
   }
   try {
     const supabase = await createClient(AbortSignal.timeout(5000))
-    const { data, error } = await supabase.from('live_matches')
-      .select('id, set_format, team_a_sets, team_b_sets, team_a_player1_name, team_a_player2_name, team_b_player1_name, team_b_player2_name')
-      .eq('id', body.matchId).maybeSingle()
+    const { data, error } = isAmericanoSpecific
+      ? await supabase.from('live_matches')
+        .select('id, set_format, team_a_sets, team_b_sets, team_a_player1_name, team_a_player2_name, team_b_player1_name, team_b_player2_name, americano_score')
+        .eq('id', body.matchId).maybeSingle()
+      : await supabase.from('live_matches')
+        .select('id, set_format, team_a_sets, team_b_sets, team_a_player1_name, team_a_player2_name, team_b_player1_name, team_b_player2_name')
+        .eq('id', body.matchId).maybeSingle()
     if (error) throw error
     if (!data) return Response.json({ error: 'Zápas nie je dostupný.' }, { status: 404 })
     let speechText = text
-    if (isWinnerAnnouncement) {
+    if (isAmericanoSpecific) {
+      if (!('americano_score' in data) || !data.americano_score || typeof data.team_a_player1_name !== 'string'
+        || typeof data.team_a_player2_name !== 'string' || typeof data.team_b_player1_name !== 'string'
+        || typeof data.team_b_player2_name !== 'string') {
+        return Response.json({ error: 'Neplatné hlásenie Americano zápasu.' }, { status: 400 })
+      }
+      let announcements: ReturnType<typeof getAmericanoAnnouncements>
+      try {
+        announcements = getAmericanoAnnouncements(parseAmericanoScore(data.americano_score), [
+          [data.team_a_player1_name, data.team_a_player2_name],
+          [data.team_b_player1_name, data.team_b_player2_name],
+        ])
+      } catch {
+        return Response.json({ error: 'Neplatný stav Americano zápasu.' }, { status: 400 })
+      }
+      if (!Object.values(announcements).some((announcement) => announcement?.[language] === text)) {
+        return Response.json({ error: 'Hlásenie nezodpovedá stavu zápasu.' }, { status: 400 })
+      }
+    } else if (isWinnerAnnouncement) {
       const announcement = getWinnerAnnouncement(data)
       if (!announcement || (text !== announcement.sk && text !== announcement.en
         && !isCombinedWinnerAnnouncement(announcement.sk) && !isCombinedWinnerAnnouncement(announcement.en))) {

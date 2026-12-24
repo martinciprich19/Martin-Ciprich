@@ -20,6 +20,7 @@ test('QR league scanner requests the front camera through the installed scanner 
       },
     },
   })
+
   const source = await readFile(new URL('../node_modules/qr-scanner/qr-scanner.min.js', import.meta.url), 'utf8')
   new vm.Script(source.replace('export default e', 'globalThis.Scanner = e')).runInContext(context)
   const scanner = Object.create(context.Scanner.prototype)
@@ -30,6 +31,19 @@ test('QR league scanner requests the front camera through the installed scanner 
   assert.equal(requests[0].audio, false)
   assert.equal(result.stream, stream)
   assert.equal(result.facingMode, 'user')
+})
+
+test('QR league setup displays players alongside the camera on larger screens', async () => {
+  const component = await readFile(new URL('../components/riva-qr-scanner.tsx', import.meta.url), 'utf8')
+  assert.match(component, /setupReady \? 'max-w-6xl' : 'max-w-xl'/)
+  assert.match(component, /ref=\{scanningLayoutRef\}.*md:grid-cols-2/)
+  assert.match(component, /scanningLayoutRef\.current\?\.scrollIntoView\(\{ block: 'start' \}\)/)
+  assert.match(component, /order-2 min-w-0 md:order-1/)
+  assert.match(component, /order-1 min-w-0 md:order-2/)
+  assert.match(component, /aspect-square w-full max-w-\[min\(100%,45vh\)\]/)
+  assert.match(component, /object-cover/)
+  assert.doesNotMatch(component, /Prihlásenie na tomto zariadení nie je potrebné|No login is needed on this device/)
+  assert.match(component, /Spoločný QR kód dvojice/)
 })
 
 test('viewfinder is a centered square matching 70% of the visible object-cover camera', () => {
