@@ -47,6 +47,7 @@ export const sportDutch: Record<string, string> = {
   'Po stave 1:1 na sety rozhodne super tajbrejk do 10 bodov, rozdielom 2.': 'Bij 1:1 in sets beslist een supertiebreak tot 10 punten met een verschil van 2.',
   'Pripravujem…': 'Voorbereiden…', 'Začať zápas': 'Wedstrijd starten',
   'Spolu 12 bodov · podanie sa mení po dvoch bodoch': 'In totaal 12 punten · servicewissel na elke twee punten',
+  'Vyhráva tím, ktorý ako prvý získa 13 bodov, aj pri stave 13:12. Podanie sa mení po dvoch bodoch.': 'Het team dat als eerste 13 punten haalt wint, ook bij 13:12. De opslag wisselt na elke twee punten.',
   'Odohrané body': 'Gespeelde punten', 'Remíza': 'Gelijkspel',
   'Kliker: jedno stlačenie pridá bod, dve rýchle stlačenia odoberú posledný bod daného tímu.': 'Klikker: één keer drukken voegt een punt toe; twee keer snel drukken verwijdert het laatste punt van dat team.',
   'Android kliker: krátko stlač a uvoľni pre bod; podrž aspoň 1,2 sekundy a uvoľni pre odobratie posledného bodu svojho tímu.': 'Android-klikker: druk kort en laat los voor een punt; houd minimaal 1,2 seconden vast en laat los om het laatste punt van je team te verwijderen.',

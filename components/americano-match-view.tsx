@@ -380,7 +380,7 @@ export function AmericanoMatchView({ matchId, kioskMode, viewerMode, courtId }: 
       </> : null}
     </header>
     {!game.americano_score.firstServer && !game.paused_at ? <div className="court-toolbar flex justify-center">
-      <button type="button" disabled={locked} onClick={() => void save({ firstServer: { team: Math.random() < 0.5 ? 'TEAM_A' : 'TEAM_B', player: 1 }, points: [] })}
+      <button type="button" disabled={locked} onClick={() => void save({ ...game.americano_score, firstServer: { team: Math.random() < 0.5 ? 'TEAM_A' : 'TEAM_B', player: 1 } })}
         className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#a8e63c] px-5 py-3 text-sm font-black text-[#061016] disabled:opacity-40">
         <Dice5 size={18} aria-hidden="true" /> 🎲 {t('Vylosovať podanie', 'Draw serve')}
       </button>
@@ -396,7 +396,7 @@ export function AmericanoMatchView({ matchId, kioskMode, viewerMode, courtId }: 
         className="mt-4 min-h-11 rounded-xl border border-app-line/20 px-4">{t('Späť na výber hry', 'Back to game selection')}</button>
     </div> : null}
     <div className="court-summary mt-6 grid grid-cols-2 gap-4 rounded-2xl border border-app-line/10 bg-app-court/90 p-5 text-center">
-      <div><p className="text-sm text-app-fg/60">{t('Odohrané body', 'Points played')}</p><p className="mt-2 text-3xl font-black">{state.a + state.b} / 12</p></div>
+      <div><p className="text-sm text-app-fg/60">{t('Odohrané body', 'Points played')}</p><p className="mt-2 text-3xl font-black">{state.a + state.b}{game.americano_score.rules === 'first_to_13' ? '' : ' / 12'}</p></div>
       <div><p className="text-sm text-app-fg/60">{t('Podanie', 'Serve')}</p><p className="mt-2 text-3xl font-black">{t('Po 2 bodoch', 'Every 2 points')}</p></div>
       <div><p className="text-sm text-app-fg/60">{t('Trvanie zápasu', 'Match duration')}</p><p className="mt-2 text-3xl font-black" aria-live="off">{duration}</p></div>
       <div><p className="text-sm text-app-fg/60">{lastTeam ? `${t('Séria bodov – Tím', 'Point streak – Team')} ${lastTeam === 'TEAM_A' ? 1 : 2}` : t('Séria bodov', 'Point streak')}</p><p className="mt-2 text-3xl font-black">{streakCount}</p></div>

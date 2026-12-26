@@ -107,7 +107,7 @@ export function MatchStartView({ kioskMode = false }: { kioskMode?: boolean }) {
         team_a_player1_name: names[0], team_a_player2_name: names[1],
         team_b_player1_name: names[2], team_b_player2_name: names[3],
         serving_team: null, initial_server_chosen: false,
-        americano_score: { firstServer: null, points: [] },
+        americano_score: { rules: 'first_to_13', firstServer: null, points: [] },
       }).select('id').single()
       if (insertError) throw insertError
       if (!data || typeof data.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.id)) {

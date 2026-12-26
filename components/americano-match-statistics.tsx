@@ -32,7 +32,7 @@ export function AmericanoMatchStatistics({ score, names }: {
       </section>)}
     </div>
     <details className="result-point-history mt-4">
-      <summary>{t('Priebeh bod po bode', 'Point-by-point timeline')} · {timeline.length} / 12</summary>
+      <summary>{t('Priebeh bod po bode', 'Point-by-point timeline')} · {timeline.length}{score.rules === 'first_to_13' ? '' : ' / 12'}</summary>
       <ol className="result-point-history-content">
         {timeline.map((entry, index) => <li key={index} className="py-1 text-sm">
           {index + 1}. {entry.a}:{entry.b} · {t('Tím', 'Team')} {entry.team === 'TEAM_A' ? 1 : 2}

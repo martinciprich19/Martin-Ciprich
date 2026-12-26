@@ -250,7 +250,7 @@ function CountryLiveMatchesView() {
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-app-line/10 pt-3 text-xs text-app-fg/45">
-                  <span>{americano ? `${t('Odohrané body', 'Points played')} ${americano.a + americano.b}/12` : <>{t('Gemy', 'Games')} {match.team_a_games}:{match.team_b_games} · {t('Body', 'Points')} {match.team_a_game_score}:{match.team_b_game_score}</>}</span>
+                  <span>{americano ? `${t('Odohrané body', 'Points played')} ${americano.a + americano.b}${match.americano_score?.rules === 'first_to_13' ? '' : '/12'}` : <>{t('Gemy', 'Games')} {match.team_a_games}:{match.team_b_games} · {t('Body', 'Points')} {match.team_a_game_score}:{match.team_b_game_score}</>}</span>
                   <span className="inline-flex items-center gap-1 font-bold text-app-highlight">{t('Otvoriť zápas', 'Open match')}<ArrowRight size={13} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" /></span>
                 </div>
               </Link>

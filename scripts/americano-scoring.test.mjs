@@ -19,6 +19,30 @@ test('Americano plays exactly twelve points and supports a 6:6 draw', () => {
   }
 })
 
+test('new Americano games end at 13 points, including 13:12, and corrections reopen them', () => {
+  for (const winner of ['TEAM_A', 'TEAM_B']) {
+    const loser = winner === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A'
+    for (const loserPoints of [0, 5, 12]) {
+      let score = { rules: 'first_to_13', firstServer: { team: 'TEAM_A', player: 1 }, points: [] }
+      for (let i = 0; i < loserPoints; i++) {
+        score = addAmericanoPoint(score, winner)
+        score = addAmericanoPoint(score, loser)
+      }
+      while (getAmericanoState(score)[winner === 'TEAM_A' ? 'a' : 'b'] < 13) {
+        assert.equal(getAmericanoState(score).complete, false)
+        score = addAmericanoPoint(score, winner)
+      }
+      assert.equal(getAmericanoState(score).winner, winner)
+      assert.equal(getAmericanoState(score).complete, true)
+      assert.equal(getAmericanoStatistics(score).timeline.length, 13 + loserPoints)
+      assert.deepEqual(parseAmericanoScore(JSON.parse(JSON.stringify(score))), score)
+      assert.throws(() => addAmericanoPoint(score, loser), /skončil/)
+      assert.equal(getAmericanoState(removeAmericanoPoint(score, winner)).complete, false)
+      assert.throws(() => parseAmericanoScore({ ...score, points: [...score.points, loser] }), /Neplatné/)
+    }
+  }
+})
+
 test('serve rotates to the opposing team after every two points and alternates teammates', () => {
   for (const team of ['TEAM_A', 'TEAM_B']) {
     for (const player of [1, 2]) {

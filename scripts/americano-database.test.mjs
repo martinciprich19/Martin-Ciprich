@@ -5,6 +5,7 @@ import { PGlite } from '@electric-sql/pglite'
 
 const migration = readFileSync(new URL('./116_americano_matches.sql', import.meta.url), 'utf8')
 const drawMigration = readFileSync(new URL('./117_americano_serve_draw.sql', import.meta.url), 'utf8')
+const firstTo13Migration = readFileSync(new URL('./118_americano_first_to_13.sql', import.meta.url), 'utf8')
 const finalizedMigration = readFileSync(new URL('./077_live_match_finalization.sql', import.meta.url), 'utf8')
 const finishedGuard = finalizedMigration.match(/create or replace function public\.guard_finished_live_match\(\)[\s\S]*?\n\$\$;/)?.[0]
 assert.ok(finishedGuard)
@@ -53,6 +54,46 @@ async function insertGame(db, state = initial) {
   await db.query(`insert into public.live_matches (id, court_id, started_at, americano_score)
     values ($1, 1, now(), $2::jsonb)`, [id, JSON.stringify(state)])
 }
+
+test('new rules reach 13 without a margin while existing games retain twelve total points', async () => {
+  const db = await fixture()
+  try {
+    await insertGame(db)
+    await db.exec(firstTo13Migration)
+    await db.exec(firstTo13Migration)
+    const oldScore = { ...initial, points: Array.from({ length: 12 }, (_, i) => i % 2 ? 'TEAM_A' : 'TEAM_B') }
+    await db.query('update public.live_matches set americano_score = $1::jsonb where id = $2', [JSON.stringify(oldScore), id])
+    await db.query('select public.finalize_americano_match($1)', [id])
+    await db.query('delete from public.live_matches where id = $1', [id])
+    const score = { rules: 'first_to_13', ...initial }
+    await insertGame(db, score)
+    await assert.rejects(db.query('select public.finalize_americano_match($1)', [id]), /nie je dokonceny/)
+    const points = Array.from({ length: 24 }, (_, i) => i % 2 ? 'TEAM_B' : 'TEAM_A')
+    await db.query('update public.live_matches set americano_score = $1::jsonb where id = $2', [JSON.stringify({ ...score, points }), id])
+    await assert.rejects(db.query('select public.finalize_americano_match($1)', [id]), /nie je dokonceny/)
+    await db.query('update public.live_matches set paused_at = now() where id = $1', [id])
+    await db.query('update public.live_matches set paused_at = null where id = $1', [id])
+    points.push('TEAM_A')
+    await db.query('update public.live_matches set americano_score = $1::jsonb where id = $2', [JSON.stringify({ ...score, points }), id])
+    await assert.rejects(db.query('update public.live_matches set paused_at = now() where id = $1', [id]), /Ukonceny/)
+    await assert.rejects(db.query('update public.live_matches set americano_score = $1::jsonb where id = $2',
+      [JSON.stringify({ ...score, points: [...points, 'TEAM_B'] }), id]), /Neplatne body/)
+    await assert.rejects(db.query('update public.live_matches set americano_score = $1::jsonb where id = $2',
+      [JSON.stringify({ ...initial, points: [] }), id]), /Pravidla/)
+    await db.query('select public.finalize_americano_match($1)', [id])
+    const saved = (await db.query('select team_a_total_points_won, team_b_total_points_won, result_finalized_at from public.live_matches where id = $1', [id])).rows[0]
+    assert.equal(saved.team_a_total_points_won, 13)
+    assert.equal(saved.team_b_total_points_won, 12)
+    assert.ok(saved.result_finalized_at)
+    for (const winner of ['TEAM_A', 'TEAM_B']) {
+      await db.query('delete from public.live_matches where id = $1', [id])
+      await insertGame(db, score)
+      await db.query('update public.live_matches set americano_score = $1::jsonb where id = $2',
+        [JSON.stringify({ ...score, points: Array(13).fill(winner) }), id])
+      await db.query('select public.finalize_americano_match($1)', [id])
+    }
+  } finally { await db.close() }
+})
 
 test('database stores Americano scoring, serves, correction, TV and draw finalization', async () => {
   const db = await fixture()

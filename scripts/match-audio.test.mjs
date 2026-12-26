@@ -405,6 +405,9 @@ test('Americano uses the configured scoring voices and validates persisted match
   assert.equal((await route.post('The winners are Jana and Eva. Score 12 to 0.', { language: 'en' })).status, 400)
   route.setMatch({ americano_score: { firstServer: { team: 'TEAM_A', player: 1 }, points: Array.from({ length: 12 }, (_, i) => i % 2 ? 'TEAM_A' : 'TEAM_B') } })
   assert.equal((await route.post('Zápas sa skončil remízou. Skóre 6 ku 6.', { language: 'sk' })).status, 200)
+  route.setMatch({ americano_score: { rules: 'first_to_13', firstServer: { team: 'TEAM_A', player: 1 }, points: [...Array.from({ length: 24 }, (_, i) => i % 2 ? 'TEAM_B' : 'TEAM_A'), 'TEAM_A'] } })
+  assert.equal((await route.post('The winners are Martin and Peter. Score 13 to 12.', { language: 'en' })).status, 200)
+  assert.equal((await route.post('The match is a draw. Score 13 to 12.', { language: 'en' })).status, 400)
 })
 
 test('language selects separate voices and caches without changing Slovak delivery settings', async () => {

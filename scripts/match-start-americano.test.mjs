@@ -8,7 +8,7 @@ test('Americano creates its own format without ordinary match settings', async (
   const americanoBranch = source.split('if (americanoOpen) return <>')[1].split('const cardClass')[0]
   assert.match(americanoBranch, /onReady=\{\(names\) => void startAmericano\(names\)\}/)
   assert.doesNotMatch(americanoBranch, /ScoringModeDialog|startQuickGame/)
-  assert.match(source, /americano_score: \{ firstServer: null, points: \[\] \}/)
+  assert.match(source, /americano_score: \{ rules: 'first_to_13', firstServer: null, points: \[\] \}/)
   assert.match(source, /<MatchFormatRouter/)
   assert.match(source, /challenge_id: null/)
   const setup = await readFile(new URL('../components/americano-match-setup.tsx', import.meta.url), 'utf8')
