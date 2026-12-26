@@ -3,20 +3,20 @@ export type AmericanoServer = { team: AmericanoTeam; player: 1 | 2 }
 export type AmericanoScore = {
   firstServer: AmericanoServer | null
   points: AmericanoTeam[]
-  rules?: 'first_to_13'
+  rules?: 'first_to_13' | 'first_to_15_tiebreak'
 }
 
 export function parseAmericanoScore(value: unknown): AmericanoScore {
   if (typeof value !== 'object' || value === null || Array.isArray(value)
     || !('firstServer' in value) || !('points' in value)
-    || ('rules' in value && value.rules !== 'first_to_13')
-    || !Array.isArray(value.points) || value.points.length > ('rules' in value && value.rules === 'first_to_13' ? 25 : 12)
+    || ('rules' in value && value.rules !== 'first_to_13' && value.rules !== 'first_to_15_tiebreak')
+    || !Array.isArray(value.points) || value.points.length > ('rules' in value && value.rules === 'first_to_15_tiebreak' ? 29 : 'rules' in value && value.rules === 'first_to_13' ? 25 : 12)
     || value.points.some((team: unknown) => team !== 'TEAM_A' && team !== 'TEAM_B')
     || (value.firstServer === null && value.points.length !== 0)) {
     throw new Error('Neplatné uložené skóre Americano zápasu.')
   }
   const first = value.firstServer
-  const rules = 'rules' in value && value.rules === 'first_to_13' ? { rules: 'first_to_13' as const } : {}
+  const rules: Pick<AmericanoScore, 'rules'> = 'rules' in value && (value.rules === 'first_to_13' || value.rules === 'first_to_15_tiebreak') ? { rules: value.rules } : {}
   if (first === null) return { ...rules, firstServer: null, points: [...value.points] }
   if (typeof first !== 'object' || Array.isArray(first) || !('team' in first) || !('player' in first)
     || (first.team !== 'TEAM_A' && first.team !== 'TEAM_B') || (first.player !== 1 && first.player !== 2)) {
@@ -28,8 +28,8 @@ export function parseAmericanoScore(value: unknown): AmericanoScore {
 }
 
 export function getAmericanoState(score: AmericanoScore) {
-  if ((score.rules !== undefined && score.rules !== 'first_to_13')
-    || score.points.length > (score.rules === 'first_to_13' ? 25 : 12)
+  if ((score.rules !== undefined && score.rules !== 'first_to_13' && score.rules !== 'first_to_15_tiebreak')
+    || score.points.length > (score.rules === 'first_to_15_tiebreak' ? 29 : score.rules === 'first_to_13' ? 25 : 12)
     || score.points.some((team) => team !== 'TEAM_A' && team !== 'TEAM_B')) {
     throw new Error('Neplatná história bodov Americano zápasu.')
   }
@@ -43,12 +43,15 @@ export function getAmericanoState(score: AmericanoScore) {
   }
   const a = score.points.filter((team) => team === 'TEAM_A').length
   const b = score.points.length - a
-  const complete = score.rules === 'first_to_13' ? a === 13 || b === 13 : score.points.length === 12
-  if (score.rules === 'first_to_13'
-    && (a > 13 || b > 13 || (complete && score.points.at(-1) !== (a === 13 ? 'TEAM_A' : 'TEAM_B')))) {
+  const target = score.rules === 'first_to_15_tiebreak' ? 15 : score.rules === 'first_to_13' ? 13 : null
+  const complete = target === null ? score.points.length === 12 : a === target || b === target
+  if (target !== null
+    && (a > target || b > target || (complete && score.points.at(-1) !== (a === target ? 'TEAM_A' : 'TEAM_B')))) {
     throw new Error('Neplatná história bodov Americano zápasu.')
   }
-  const rotations = Math.floor(score.points.length / 2) % 4
+  const rotations = (score.rules === 'first_to_15_tiebreak'
+    ? Math.floor((score.points.length + 1) / 2)
+    : Math.floor(score.points.length / 2)) % 4
   const server: AmericanoServer = {
     team: rotations % 2 === 0 ? first.team : first.team === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A',
     player: rotations < 2 ? first.player : first.player === 1 ? 2 : 1,

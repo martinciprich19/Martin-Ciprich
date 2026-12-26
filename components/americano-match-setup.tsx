@@ -128,7 +128,7 @@ export function AmericanoMatchSetup({ onBack, onReady, leagueLoading, busy }: {
     <div className="mt-5 rounded-3xl border border-amber-300/20 bg-app-court/95 p-6 sm:p-8">
       <h1 className="text-2xl font-black">{t('Americano – Štefanský turnaj', 'Americano – St. Stephen’s tournament')}</h1>
       <p className="mt-3 text-sm leading-6 text-app-fg/60">{t('Zadajte mená alebo naskenujte profily štyroch hráčov. Prví dvaja hrajú proti ďalším dvom. Ide o jeden neoficiálny zápas bez ELO; do profilov sa neukladá.', 'Enter names or scan the profiles of four players. The first two play against the next two. This is one unofficial match without ELO and is not saved to player profiles.')}</p>
-      <p className="mt-2 text-sm text-app-fg/60">{t('Vyhráva tím, ktorý ako prvý získa 13 bodov, aj pri stave 13:12. Podanie sa mení po dvoch bodoch.', 'The first team to reach 13 points wins, including at 13:12. Serve changes every two points.')}</p>
+      <p className="mt-2 text-sm text-app-fg/60">{t('Vyhráva tím, ktorý ako prvý získa 15 bodov, aj pri stave 15:14. Prvé podanie je na jeden bod, potom sa podanie strieda po dvoch bodoch.', 'The first team to reach 15 points wins, including at 15:14. The first server serves one point, then the serve changes every two points.')}</p>
       <div className="mt-6 grid items-start gap-5 md:grid-cols-2 md:gap-6">
       <form className="space-y-4" onSubmit={(event) => {
         event.preventDefault()

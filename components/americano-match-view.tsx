@@ -396,8 +396,8 @@ export function AmericanoMatchView({ matchId, kioskMode, viewerMode, courtId }: 
         className="mt-4 min-h-11 rounded-xl border border-app-line/20 px-4">{t('Späť na výber hry', 'Back to game selection')}</button>
     </div> : null}
     <div className="court-summary mt-6 grid grid-cols-2 gap-4 rounded-2xl border border-app-line/10 bg-app-court/90 p-5 text-center">
-      <div><p className="text-sm text-app-fg/60">{t('Odohrané body', 'Points played')}</p><p className="mt-2 text-3xl font-black">{state.a + state.b}{game.americano_score.rules === 'first_to_13' ? '' : ' / 12'}</p></div>
-      <div><p className="text-sm text-app-fg/60">{t('Podanie', 'Serve')}</p><p className="mt-2 text-3xl font-black">{t('Po 2 bodoch', 'Every 2 points')}</p></div>
+      <div><p className="text-sm text-app-fg/60">{t('Odohrané body', 'Points played')}</p><p className="mt-2 text-3xl font-black">{state.a + state.b}{game.americano_score.rules ? '' : ' / 12'}</p></div>
+      <div><p className="text-sm text-app-fg/60">{t('Podanie', 'Serve')}</p><p className="mt-2 text-3xl font-black">{game.americano_score.rules === 'first_to_15_tiebreak' ? t('Ako v tajbrejku', 'Tiebreak rotation') : t('Po 2 bodoch', 'Every 2 points')}</p></div>
       <div><p className="text-sm text-app-fg/60">{t('Trvanie zápasu', 'Match duration')}</p><p className="mt-2 text-3xl font-black" aria-live="off">{duration}</p></div>
       <div><p className="text-sm text-app-fg/60">{lastTeam ? `${t('Séria bodov – Tím', 'Point streak – Team')} ${lastTeam === 'TEAM_A' ? 1 : 2}` : t('Séria bodov', 'Point streak')}</p><p className="mt-2 text-3xl font-black">{streakCount}</p></div>
     </div>
@@ -415,7 +415,7 @@ export function AmericanoMatchView({ matchId, kioskMode, viewerMode, courtId }: 
         <p className="court-points mt-3 text-center font-black leading-none tracking-tight text-app-fg tabular-nums"><span>{team.points}</span></p>
           <button type="button" disabled={locked || state.complete || !game.americano_score.firstServer} onClick={() => actionsRef.current.point(team.id)}
             className="mt-7 min-h-12 w-full rounded-xl border border-app-line/10 bg-app-overlay/[0.04] text-sm font-bold transition hover:border-[#a8e63c]/50 hover:bg-[#a8e63c]/10 disabled:cursor-not-allowed disabled:opacity-40">+ {t('Bod pre Tím', 'Point for Team')} {index + 1} <span className="ml-1 text-app-fg/40">({index === 0 ? 'A' : 'L'})</span></button>
-        <div className="court-breakpoint-summary text-center text-xs text-app-fg/65">{t('Americano · podanie po dvoch bodoch', 'Americano · serve changes every two points')}</div>
+        <div className="court-breakpoint-summary text-center text-xs text-app-fg/65">{game.americano_score.rules === 'first_to_15_tiebreak' ? t('Americano · podanie ako v tajbrejku', 'Americano · tiebreak service rotation') : t('Americano · podanie po dvoch bodoch', 'Americano · serve changes every two points')}</div>
       </article>)}
     </div>
     {error ? <p role="alert" className="court-error mt-4 text-center text-app-red-300">{error}</p> : null}

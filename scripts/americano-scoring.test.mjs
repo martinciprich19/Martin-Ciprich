@@ -43,6 +43,54 @@ test('new Americano games end at 13 points, including 13:12, and corrections reo
   }
 })
 
+test('first-to-15 games finish at 15:14 without a two-point margin', () => {
+  for (const winner of ['TEAM_A', 'TEAM_B']) {
+    const loser = winner === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A'
+    for (const loserPoints of [0, 7, 14]) {
+      let score = { rules: 'first_to_15_tiebreak', firstServer: { team: 'TEAM_A', player: 1 }, points: [] }
+      for (let i = 0; i < loserPoints; i++) {
+        score = addAmericanoPoint(addAmericanoPoint(score, winner), loser)
+      }
+      while (getAmericanoState(score)[winner === 'TEAM_A' ? 'a' : 'b'] < 15) {
+        assert.equal(getAmericanoState(score).complete, false)
+        score = addAmericanoPoint(score, winner)
+      }
+      assert.equal(getAmericanoState(score).winner, winner)
+      assert.equal(getAmericanoState(score).complete, true)
+      assert.equal(getAmericanoStatistics(score).timeline.length, 15 + loserPoints)
+      assert.deepEqual(parseAmericanoScore(JSON.parse(JSON.stringify(score))), score)
+      assert.throws(() => addAmericanoPoint(score, loser), /skončil/)
+      assert.equal(getAmericanoState(removeAmericanoPoint(score, winner)).complete, false)
+      assert.throws(() => parseAmericanoScore({ ...score, points: [...score.points, loser] }), /Neplatné/)
+    }
+  }
+})
+
+test('first-to-15 serve rotation starts with one point then alternates every two points', () => {
+  for (const team of ['TEAM_A', 'TEAM_B']) {
+    for (const player of [1, 2]) {
+      const opponent = team === 'TEAM_A' ? 'TEAM_B' : 'TEAM_A'
+      const other = player === 1 ? 2 : 1
+      const order = [{ team, player }, { team: opponent, player }, { team, player: other }, { team: opponent, player: other }]
+      let score = { rules: 'first_to_15_tiebreak', firstServer: { team, player }, points: [] }
+      for (let i = 0; i < 29; i++) {
+        assert.deepEqual(getAmericanoState(score).server, order[Math.floor((i + 1) / 2) % 4])
+        score = addAmericanoPoint(score, i % 2 ? 'TEAM_B' : 'TEAM_A')
+      }
+      assert.equal(getAmericanoState(score).complete, true)
+      const corrected = removeAmericanoPoint(score, 'TEAM_A')
+      assert.deepEqual(getAmericanoState(corrected).server, order[Math.floor(29 / 2) % 4])
+      for (const history of [score, corrected]) {
+        const stats = getAmericanoStatistics(history)
+        assert.equal(stats.timeline.length, history.points.length)
+        stats.timeline.forEach((point, index) => {
+          assert.deepEqual(point.server, order[Math.floor((index + 1) / 2) % 4])
+        })
+      }
+    }
+  }
+})
+
 test('serve rotates to the opposing team after every two points and alternates teammates', () => {
   for (const team of ['TEAM_A', 'TEAM_B']) {
     for (const player of [1, 2]) {

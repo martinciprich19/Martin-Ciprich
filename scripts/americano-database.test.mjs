@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite'
 const migration = readFileSync(new URL('./116_americano_matches.sql', import.meta.url), 'utf8')
 const drawMigration = readFileSync(new URL('./117_americano_serve_draw.sql', import.meta.url), 'utf8')
 const firstTo13Migration = readFileSync(new URL('./118_americano_first_to_13.sql', import.meta.url), 'utf8')
+const firstTo15Migration = readFileSync(new URL('./119_americano_first_to_15.sql', import.meta.url), 'utf8')
 const finalizedMigration = readFileSync(new URL('./077_live_match_finalization.sql', import.meta.url), 'utf8')
 const finishedGuard = finalizedMigration.match(/create or replace function public\.guard_finished_live_match\(\)[\s\S]*?\n\$\$;/)?.[0]
 assert.ok(finishedGuard)
@@ -54,6 +55,49 @@ async function insertGame(db, state = initial) {
   await db.query(`insert into public.live_matches (id, court_id, started_at, americano_score)
     values ($1, 1, now(), $2::jsonb)`, [id, JSON.stringify(state)])
 }
+
+test('first-to-15 migration preserves older games and enforces tiebreak serves through 15:14', async () => {
+  const db = await fixture()
+  try {
+    await db.exec(firstTo13Migration)
+    await insertGame(db, { rules: 'first_to_13', ...initial })
+    await db.exec(firstTo15Migration)
+    await db.exec(firstTo15Migration)
+    const legacy = { rules: 'first_to_13', ...initial, points: Array(13).fill('TEAM_A') }
+    await db.query('update public.live_matches set americano_score = $1::jsonb where id = $2', [JSON.stringify(legacy), id])
+    await db.query('select public.finalize_americano_match($1)', [id])
+    await db.query('delete from public.live_matches where id = $1', [id])
+    const score = { rules: 'first_to_15_tiebreak', ...initial, points: [] }
+    await insertGame(db, score)
+    for (let i = 0; i < 28; i++) {
+      score.points.push(i % 2 ? 'TEAM_A' : 'TEAM_B')
+      const row = (await db.query('update public.live_matches set americano_score = $1::jsonb where id = $2 returning serving_team, serving_player',
+        [JSON.stringify(score), id])).rows[0]
+      const rotation = Math.floor((i + 2) / 2) % 4
+      assert.equal(row.serving_team, rotation % 2 ? 'TEAM_A' : 'TEAM_B')
+      assert.equal(row.serving_player, rotation < 2 ? 1 : 2)
+    }
+    await assert.rejects(db.query('select public.finalize_americano_match($1)', [id]), /nie je dokonceny/)
+    score.points.push('TEAM_A')
+    await db.query('update public.live_matches set americano_score = $1::jsonb where id = $2', [JSON.stringify(score), id])
+    const tv = (await db.query('select americano_score from public.get_court_scoreboard(1)')).rows[0]
+    assert.equal(tv.americano_score.points.length, 29)
+    await assert.rejects(db.query('update public.live_matches set paused_at = now() where id = $1', [id]), /Ukonceny/)
+    score.points.pop()
+    const reopened = (await db.query('update public.live_matches set americano_score = $1::jsonb where id = $2 returning serving_team, serving_player',
+      [JSON.stringify(score), id])).rows[0]
+    assert.deepEqual(reopened, { serving_team: 'TEAM_B', serving_player: 2 })
+    score.points.push('TEAM_A')
+    await db.query('update public.live_matches set americano_score = $1::jsonb where id = $2', [JSON.stringify(score), id])
+    await assert.rejects(db.query('update public.live_matches set americano_score = $1::jsonb where id = $2',
+      [JSON.stringify({ ...score, points: [...score.points, 'TEAM_B'] }), id]), /Neplatne body/)
+    await db.query('select public.finalize_americano_match($1)', [id])
+    const saved = (await db.query('select team_a_total_points_won, team_b_total_points_won, result_finalized_at from public.live_matches where id = $1', [id])).rows[0]
+    assert.equal(saved.team_a_total_points_won, 15)
+    assert.equal(saved.team_b_total_points_won, 14)
+    assert.ok(saved.result_finalized_at)
+  } finally { await db.close() }
+})
 
 test('new rules reach 13 without a margin while existing games retain twelve total points', async () => {
   const db = await fixture()

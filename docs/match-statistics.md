@@ -2,11 +2,13 @@
 
 ## Americano – Štefanský turnaj
 
-Apply migrations `116_americano_matches.sql`, `117_americano_serve_draw.sql` and
-`118_americano_first_to_13.sql` in that order before deploying. An unofficial
-match has four named players; the first team to reach 13 points wins, including
-at 13:12. Earlier matches retain their original 12-point rules. The opening team is drawn
-on the match screen; service changes every two points. Profile QR codes only fill
+Apply migrations `116_americano_matches.sql`, `117_americano_serve_draw.sql`,
+`118_americano_first_to_13.sql` and `119_americano_first_to_15.sql` in that
+order before deploying. An unofficial match has four named players; the first
+team to reach 15 points wins, including at 15:14. Earlier matches retain their
+original 12-point or first-to-13 rules and service rotation. The opening team is
+drawn on the match screen; the first player serves one point, then service
+changes every two points. Profile QR codes only fill
 names, without creating ELO or profile results. Scores and corrections are saved,
 and appear on the TV and public live-match list. Matches support clickers, voice,
 statistics and pausing through the existing resume PIN flow.
